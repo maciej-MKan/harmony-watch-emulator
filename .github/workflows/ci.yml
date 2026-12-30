@@ -35,7 +35,7 @@ jobs:
       - run: scripts/build-engine.sh ${{ matrix.flags }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - run: tar -cf engine.tar build/hwemu-engine build/fonts build/licenses
       - uses: actions/upload-artifact@v4
-        with: { name: engine-${{ matrix.name }}, path: engine.tar, retention-days: 7 }
+        with: { name: 'engine-${{ matrix.name }}', path: engine.tar, retention-days: 7 }
 
   test:
     needs: engine
