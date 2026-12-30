@@ -86,3 +86,17 @@ test('wyrażenia regularne dają ostrzeżenie, bo zegarek ich nie obsługuje', a
   await sleep(300);
   assert.ok(logs.some((l) => l.level === 'error' && /Regexp is not supported/.test(l.text)));
 });
+
+test('ułamki dziesiętne są wczytywane z dokładnością do ostatniego bitu', async (t) => {
+  const { session } = await launch(t, project(tempDir(t), { hml: '<div></div>' }));
+  const wrong = [];
+  for (let i = 1; i <= 300; i++) {
+    const x = Math.abs(Math.sin(i)) * 10 ** (i % 9 - 4);
+    // Ta sama liczba złożona z małych liczb całkowitych, których wczytanie nie wymaga zaokrągleń.
+    let e = 0, m = x;
+    while (!Number.isInteger(m)) { m *= 2; e++; }
+    const lo = m % 2 ** 27, hi = (m - lo) / 2 ** 27;
+    if (await session.eval(`String(Number('${x}') === (${hi} * 134217728 + ${lo}) / Math.pow(2, ${e}))`) !== 'true') wrong.push(x);
+  }
+  assert.deepEqual(wrong, []);
+});

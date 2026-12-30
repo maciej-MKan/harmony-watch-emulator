@@ -1,0 +1,24 @@
+Przesunięcie o 64 bity jest niezdefiniowane: na ARM daje zero, a na x86-64 zmienia najniższe bity wyniku pośredniego.
+
+diff --git a/jerry-core/ecma/base/ecma-helpers-conversion.c b/jerry-core/ecma/base/ecma-helpers-conversion.c
+index aa03713..234cfe3 100644
+--- a/jerry-core/ecma/base/ecma-helpers-conversion.c
++++ b/jerry-core/ecma/base/ecma-helpers-conversion.c
+@@ -74,7 +74,7 @@ ecma_round_high_to_uint64 (ecma_uint128_t *num_p)
+  */
+ #define ECMA_UINT128_LEFT_SHIFT_MAX63(name, shift) \
+ { \
+-  name.hi = (name.hi << (shift)) | (name.lo >> (64 - (shift))); \
++  name.hi = (name.hi << (shift)) | ((name.lo >> 1) >> (63 - (shift))); \
+   name.lo <<= (shift); \
+ }
+ 
+@@ -83,7 +83,7 @@ ecma_round_high_to_uint64 (ecma_uint128_t *num_p)
+  */
+ #define ECMA_UINT128_RIGHT_SHIFT_MAX63(name, shift) \
+ { \
+-  name.lo = (name.lo >> (shift)) | (name.hi << (64 - (shift))); \
++  name.lo = (name.lo >> (shift)) | ((name.hi << 1) << (63 - (shift))); \
+   name.hi >>= (shift); \
+ }
+ 

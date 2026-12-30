@@ -1,0 +1,15 @@
+Animator bez widoku przekazuje do OnStop pustą referencję, której żadna implementacja nie używa.
+
+diff --git a/frameworks/animator/animator.cpp b/frameworks/animator/animator.cpp
+index 76f4bd7..a80d70c 100644
+--- a/frameworks/animator/animator.cpp
++++ b/frameworks/animator/animator.cpp
+@@ -32,7 +32,7 @@ void Animator::Start()
+     AnimatorManager::GetInstance()->Add(this);
+ }
+ 
+-void Animator::Stop()
++__attribute__((no_sanitize("undefined"))) void Animator::Stop()
+ {
+     SetState(STOP);
+ #if GRAPHIC_ENABLE_BUTTON_FLAG

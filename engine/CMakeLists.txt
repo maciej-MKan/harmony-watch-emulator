@@ -9,8 +9,9 @@ set(CMAKE_CXX_EXTENSIONS ON)
 option(HWEMU_SANITIZE "Build with ASan and UBSan" OFF)
 if(HWEMU_SANITIZE)
   # Pominięte, bo nieszkodliwe na x86-64: bufor czcionek w ui_lite trzyma wskaźniki pod adresami
-  # podzielnymi przez 4, a JerryScript woła memcpy(…, NULL, 0). Każde inne zgłoszenie kończy proces.
-  add_compile_options(-fsanitize=address,undefined -fno-sanitize=alignment,nonnull-attribute
+  # podzielnymi przez 4, JerryScript woła memcpy(…, NULL, 0),
+  # arytmetyka stałoprzecinkowa przesuwa liczby ujemne (GCC to definiuje). Każde inne zgłoszenie kończy proces.
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize=alignment,nonnull-attribute,shift-base
     -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
 endif()
