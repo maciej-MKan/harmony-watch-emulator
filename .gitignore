@@ -1,0 +1,11 @@
+/build*/
+/dist/
+/release/
+/node_modules/
+/third_party/*
+!/third_party/deps.lock
+*.log
+# materiały do podpisywania aplikacji nigdy nie należą do tego repo
+*.p12
+*.p7b
+*.cer

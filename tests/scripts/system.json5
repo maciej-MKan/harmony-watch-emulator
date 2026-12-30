@@ -1,0 +1,8 @@
+[
+  { tap: "System" }, { expect: "466x466 circle en" },
+  { tap: "Toast" }, { expect: "Toast works" },
+  { tap: "Dialog" }, { expect: "Question" }, { tap: "No" }, { expect: "Chosen 1" },
+  { tap: "Phone" }, { expect: "Sent" }, { phone: "hej 汉字" }, { expect: "Got hej 汉字" },
+  { state: { phone: false } }, { tap: "Phone" }, { expect: "Send failed 200" },
+  { tap: "Fail" }, { swipe: "right" }, { expect: "Showcase" }, { swipe: "right" }, { expectExit: true },
+]

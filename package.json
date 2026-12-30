@@ -1,0 +1,106 @@
+{
+  "name": "harmony-watch-emulator",
+  "version": "0.1.0",
+  "description": "Runs HarmonyOS lite wearable (liteWearable) apps on Linux using the real ACE Lite engine",
+  "license": "Apache-2.0",
+  "type": "module",
+  "author": "maciej-MKan",
+  "homepage": "https://github.com/maciej-MKan/harmony-watch-emulator",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maciej-MKan/harmony-watch-emulator.git"
+  },
+  "bin": {
+    "hwemu": "dist/cli.js"
+  },
+  "main": "desktop/main.cjs",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "engine": "bash scripts/build-engine.sh",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test --test-concurrency=4 tests/*.test.mjs",
+    "desktop": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --linux --publish never"
+  },
+  "build": {
+    "appId": "io.github.maciejmkan.hwemu",
+    "productName": "Harmony Watch Emulator",
+    "asar": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop"
+    },
+    "files": [
+      "dist",
+      "ui",
+      "desktop",
+      "package.json",
+      "LICENSE",
+      "NOTICE"
+    ],
+    "extraResources": [
+      {
+        "from": "build/hwemu-engine",
+        "to": "engine/hwemu-engine"
+      },
+      {
+        "from": "build/fonts",
+        "to": "engine/fonts"
+      },
+      {
+        "from": "build/licenses",
+        "to": "engine/licenses"
+      },
+      {
+        "from": "examples",
+        "to": "examples"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "category": "Development",
+      "icon": "desktop/icon.png",
+      "executableName": "harmony-watch-emulator",
+      "maintainer": "maciej-MKan",
+      "artifactName": "harmony-watch-emulator-${version}-${arch}.${ext}"
+    }
+  },
+  "dependencies": {
+    "@babel/core": "^7.29.21",
+    "@babel/generator": "^7.29.21",
+    "@babel/parser": "^7.29.21",
+    "@babel/preset-env": "^7.29.20",
+    "@babel/traverse": "^7.29.20",
+    "@babel/types": "^7.29.20",
+    "color-name": "^2.1.1",
+    "domhandler": "^6.0.1",
+    "fflate": "^0.8.4",
+    "htmlparser2": "^12.0.0",
+    "json5": "^2.2.3",
+    "postcss": "^8.5.35",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/babel__core": "^7.20.5",
+    "@types/babel__generator": "^7.27.1",
+    "@types/babel__traverse": "^7.28.0",
+    "@types/color-name": "^2.0.0",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

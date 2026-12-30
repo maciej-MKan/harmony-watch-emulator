@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harmony Watch Emulator</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="open" class="primary" data-i="open"></button>
+  <input type="file" id="file" accept=".hap,.app,.bin" hidden>
+  <div id="app-card"><img id="app-icon" alt="" hidden><div><strong id="app-name"></strong><span id="app-meta"></span></div></div>
+  <span class="grow"></span>
+  <button id="restart" data-i="restart"></button>
+  <button id="stop" data-i="stop"></button>
+  <label><span data-i="device"></span><select id="device"></select></label>
+  <label><span data-i="language"></span><select id="language">
+    <option value="en">English</option><option value="pl">Polski</option><option value="de">Deutsch</option><option value="fr">Français</option>
+    <option value="es">Español</option><option value="it">Italiano</option><option value="zh">中文</option></select></label>
+</header>
+<main>
+  <section id="stage">
+    <div id="watch" tabindex="0">
+      <div id="bezel"><canvas id="screen"></canvas><div id="mark"></div><div id="cover"><p id="cover-text"></p></div></div>
+      <button id="crown" title=""></button>
+    </div>
+    <div id="keys"><button id="back" data-i="back"></button><button id="home" data-i="home"></button><button id="shot" data-i="shot"></button></div>
+    <p id="hint"><span data-i="hint"></span><br><small>HarmonyOS Sans Fonts © Huawei Device Co., Ltd.</small></p>
+  </section>
+  <aside>
+    <nav role="tablist">
+      <button role="tab" data-tab="console" data-i="console"></button><button role="tab" data-tab="state" data-i="state"></button>
+      <button role="tab" data-tab="inspect" data-i="inspect"></button><button role="tab" data-tab="phone" data-i="phone"></button>
+    </nav>
+    <div class="tab" id="tab-console">
+      <div class="bar"><input id="filter" type="search" data-p="filter"><label class="check"><input type="checkbox" id="engine"><span data-i="engineLog"></span></label><button id="clear" data-i="clear"></button></div>
+      <ol id="log"></ol>
+      <form id="eval" class="bar"><input id="code" autocomplete="off" spellcheck="false" data-p="eval"></form>
+    </div>
+    <div class="tab" id="tab-state"><div id="controls"></div></div>
+    <div class="tab" id="tab-inspect">
+      <div class="bar"><button id="refresh" data-i="refresh"></button><span id="heap"></span><label><span data-i="heapLimit"></span><select id="heap-limit">
+        <option value="0">512 kB</option><option value="256">256 kB</option><option value="128">128 kB</option><option value="64">64 kB</option><option value="48">48 kB</option></select></label></div>
+      <div id="tree"></div>
+      <h2 data-i="storage"></h2><table id="storage"></table>
+      <button id="wipe" data-i="wipe"></button>
+    </div>
+    <div class="tab" id="tab-phone">
+      <ol id="chat"></ol>
+      <form id="send" class="bar"><input id="message" autocomplete="off" data-p="message"><button data-i="send"></button></form>
+    </div>
+  </aside>
+</main>
+<dialog id="picker"><form method="dialog"><h2 data-i="open"></h2><p data-i="openHelp"></p>
+  <input id="path" spellcheck="false" placeholder="/home/…/MyWatchApp"><menu><button value="cancel" data-i="cancel" formnovalidate></button><button type="button" id="browse" data-i="browse"></button><button value="ok" class="primary" data-i="run"></button></menu></form></dialog>
+<div id="notice" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

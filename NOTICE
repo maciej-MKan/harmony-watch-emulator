@@ -1,0 +1,33 @@
+Harmony Watch Emulator
+Copyright 2026 maciej-MKan and contributors
+
+This is an unofficial project. It is not affiliated with, endorsed by or
+supported by Huawei Technologies Co., Ltd. or the OpenAtom Foundation.
+HarmonyOS, OpenHarmony and HUAWEI WATCH are trademarks of their owners and are
+used here only to describe compatibility.
+
+The engine is built from the following third-party sources. Exact versions are
+pinned in third_party/deps.lock and engine/CMakeLists.txt. Changes made to them
+are the patch files in engine/patches.
+
+  ace_engine_lite, ui_lite, graphic_utils_lite,
+  i18n_lite, ace_js2bundle (OpenHarmony)          Apache License 2.0
+  JerryScript                                     Apache License 2.0
+  bounds_checking_function (Huawei)               Mulan PSL v2
+  cJSON                                           MIT
+  ICU                                             Unicode License
+  FreeType                                        FreeType License (FTL)
+  libpng                                          libpng License
+  libjpeg-turbo                                   IJG and BSD licenses
+  zlib                                            zlib License
+
+This software is based in part on the work of the FreeType Team and in part on
+the work of the Independent JPEG Group.
+
+Fonts distributed with the binary packages:
+
+  HarmonyOS Sans, (c) Huawei Device Co., Ltd.
+      Used unmodified under the HarmonyOS Sans Fonts License Agreement, see
+      engine/fonts/LICENSE_Fonts.
+  Source Han Sans SC, (c) Adobe
+      SIL Open Font License 1.1, see engine/fonts/LICENSE_SourceHanSans.txt.

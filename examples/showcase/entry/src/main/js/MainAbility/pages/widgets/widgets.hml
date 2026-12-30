@@ -1,0 +1,21 @@
+<swiper class="swiper" index="0" loop="false" onchange="changed">
+  <div class="page">
+    <text class="title" onclick="home">{{ count }}</text>
+    <input class="button" type="button" value="Add" onclick="add"/>
+    <switch class="switch" checked="{{on}}" onchange="toggle"/>
+    <text class="line" if="{{on}}">Switch on</text>
+    <text class="line" else>Switch off</text>
+  </div>
+  <div class="page">
+    <text class="line">Slider {{ level }}</text>
+    <slider class="slider" min="0" max="100" value="{{level}}" onchange="slide"/>
+    <progress class="arc" type="arc" percent="{{level}}"/>
+    <div class="spinner"></div>
+  </div>
+  <div class="page">
+    <text class="line">Canvas</text>
+    <canvas class="canvas" ref="canvas"/>
+    <picker-view class="picker" type="text" range="{{range}}" selected="1" onchange="pick"/>
+    <text class="line">{{ picked }}</text>
+  </div>
+</swiper>

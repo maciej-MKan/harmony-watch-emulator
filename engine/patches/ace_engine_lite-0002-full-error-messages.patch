@@ -1,0 +1,24 @@
+Pełna treść błędów JS: limity 128 i 256 bajtów są za małe dla ścieżek na komputerze.
+
+diff --git a/frameworks/src/core/base/dfx_assist.cpp b/frameworks/src/core/base/dfx_assist.cpp
+index fdd67d0..2c114ee 100644
+--- a/frameworks/src/core/base/dfx_assist.cpp
++++ b/frameworks/src/core/base/dfx_assist.cpp
+@@ -22,7 +22,7 @@ namespace OHOS {
+ namespace ACELite {
+ void DfxAssist::DumpErrorCode(const jerry_value_t errorValue)
+ {
+-    const uint16_t errorMsgMaxLength = 128;
++    const uint16_t errorMsgMaxLength = 4096;
+     if (!jerry_is_feature_enabled(JERRY_FEATURE_ERROR_MESSAGES)) {
+         return;
+     }
+@@ -68,7 +68,7 @@ void DfxAssist::DumpErrorCode(const jerry_value_t errorValue)
+ 
+ void DfxAssist::DumpErrorMessage(const jerry_value_t errorValue)
+ {
+-    const uint16_t stackMsgMaxLength = 256;
++    const uint16_t stackMsgMaxLength = 4096;
+     const uint8_t arrMaxLength = 32;
+     jerry_value_t stackStr = jerry_create_string(reinterpret_cast<const jerry_char_t *>("stack"));
+     jerry_value_t errorVal = jerry_get_value_from_error(errorValue, false);

@@ -1,0 +1,8 @@
+<div class="page" onswipe="home">
+  <text class="line">{{ info }}</text>
+  <text class="line">{{ message }}</text>
+  <input class="button" type="button" value="Toast" onclick="toast"/>
+  <input class="button" type="button" value="Dialog" onclick="dialog"/>
+  <input class="button" type="button" value="Phone" onclick="phone"/>
+  <input class="button" type="button" value="Fail" onclick="fail"/>
+</div>

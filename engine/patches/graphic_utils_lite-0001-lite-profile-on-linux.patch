@@ -1,0 +1,13 @@
+diff --git a/interfaces/innerkits/graphic_config.h b/interfaces/innerkits/graphic_config.h
+index 83f533b..2bfcf1c 100755
+--- a/interfaces/innerkits/graphic_config.h
++++ b/interfaces/innerkits/graphic_config.h
+@@ -59,7 +59,7 @@ namespace OHOS {
+  */
+ #ifdef __LITEOS_M__
+ #define VERSION_LITE
+-#elif defined _WIN32 || defined __APPLE__
++#elif defined _WIN32 || defined __APPLE__ || defined HWEMU
+ #define VERSION_LITE
+ #else
+ #define VERSION_STANDARD

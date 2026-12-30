@@ -1,0 +1,26 @@
+Stos błędu z nazwą pliku i numerem wiersza; fork podaje tylko nazwę funkcji.
+
+diff --git a/jerry-core/vm/vm-utils.c b/jerry-core/vm/vm-utils.c
+index d6cc482..2b9f9aa 100644
+--- a/jerry-core/vm/vm-utils.c
++++ b/jerry-core/vm/vm-utils.c
+@@ -120,6 +120,19 @@ vm_get_backtrace (uint32_t max_depth) /**< maximum backtrace depth, 0 = unlimite
+ #if defined(JERRY_FUNCTION_BACKTRACE) && !defined(__APPLE__)
+     ecma_string_t* func_name = vm_get_function_name_string (context_p);
+     func_name = ecma_concat_ecma_strings (func_name, str_p);
++#ifdef HWEMU
++    if (context_p->resource_name != ECMA_VALUE_UNDEFINED && ecma_is_value_string (context_p->resource_name))
++    {
++      ecma_stringbuilder_t where = ecma_stringbuilder_create_from (func_name);
++      ecma_stringbuilder_append (&where, ecma_get_string_from_value (context_p->resource_name));
++      ecma_stringbuilder_append_byte (&where, LIT_CHAR_COLON);
++      ecma_string_t *line_p = ecma_new_ecma_string_from_uint32 (context_p->current_line);
++      ecma_stringbuilder_append (&where, line_p);
++      ecma_deref_ecma_string (line_p);
++      ecma_deref_ecma_string (func_name);
++      func_name = ecma_stringbuilder_finalize (&where);
++    }
++#endif
+ 
+     ecma_fast_array_set_property (array_p, index, ecma_make_string_value (func_name));
+     ecma_deref_ecma_string(str_p);

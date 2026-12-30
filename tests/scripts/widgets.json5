@@ -1,0 +1,5 @@
+[
+  { wait: "Showcase" },
+  { tap: "Widgets" }, { tap: "Add" }, { tap: "Add" }, { expect: "Count: 2" }, { expect: "Switch off" },
+  { swipe: "left" }, { expect: "Slider 40" }, { swipe: "left" }, { expect: "Canvas" }, { expect: "Two" },
+]

@@ -1,0 +1,6 @@
+[
+  { tap: "Czujniki" }, // uruchamiane po polsku, z --state
+  { expect: "Heart 99" }, { expect: "Battery 15%" }, { expect: "Accel 9.81" }, { expect: "52.23, 21.01" }, { expect: "Net wifi" },
+  { state: { network: "none", steps: 5 } }, { expect: "Net none" }, { expect: "Steps 5" },
+  { state: { onBody: false } }, { expect: "Heart 0" },
+]

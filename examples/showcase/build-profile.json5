@@ -1,0 +1,5 @@
+{
+  // Minimalny projekt w układzie DevEco Studio
+  app: { products: [{ name: "default" }] },
+  modules: [{ name: "entry", srcPath: "./entry" }],
+}

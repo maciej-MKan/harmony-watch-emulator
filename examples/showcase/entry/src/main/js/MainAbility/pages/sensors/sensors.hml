@@ -1,0 +1,10 @@
+<div class="page" onswipe="home">
+  <text class="title">{{ $t('strings.sensors') }}</text>
+  <text class="line">Heart {{ heart }}</text>
+  <text class="line">Steps {{ steps }}</text>
+  <text class="line">Battery {{ battery }}%</text>
+  <text class="line">Accel {{ accel }}</text>
+  <text class="line">Compass {{ compass }}</text>
+  <text class="line">Net {{ net }}</text>
+  <text class="line">{{ place }}</text>
+</div>

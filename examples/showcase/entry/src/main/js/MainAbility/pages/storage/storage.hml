@@ -1,0 +1,8 @@
+<div class="page" onswipe="home">
+  <text class="title">{{ $t('strings.storage') }}</text>
+  <text class="line">Starts: {{ starts }}</text>
+  <text class="line">{{ file }}</text>
+  <text class="line">{{ bytes }}</text>
+  <text class="line">{{ missing }}</text>
+  <text class="line">{{ limit }}</text>
+</div>

@@ -1,0 +1,11 @@
+# name url commit sparse-paths(,)
+ace_engine_lite https://github.com/openharmony/arkui_ace_engine_lite 36d348404f8a331d05043e8fc2b27e5758e7c74c /frameworks/,/interfaces/,/LICENSE
+ui_lite https://github.com/openharmony/arkui_ui_lite fda9b0f297e61178cc875761fbcfdd65d88b3166 /frameworks/,/interfaces/,/LICENSE,/tools/qt/simulator/font/SourceHanSansSC-Regular.otf,/tools/qt/simulator/font/line_cj.brk,/tools/qt/simulator/font/LICENSE.txt
+graphic_utils_lite https://github.com/openharmony/graphic_graphic_utils_lite 10ce5a6b980839933ebae92a1d65876172b1a18a /frameworks/,/interfaces/,/LICENSE
+jerryscript https://github.com/openharmony/third_party_jerryscript 3ff03a7a5472e483fed4466deff6b636e486ca1b /jerry-core/,/jerry-ext/,/jerry-port/,/LICENSE
+bounds_checking_function https://github.com/openharmony/third_party_bounds_checking_function 61baa7a3eb9347efca58397d1d0504faa96d79f0 /src/,/include/,/LICENSE
+cJSON https://github.com/openharmony/third_party_cJSON 28dba43de56de279d1b5b74565f4277c89c50f35 /cJSON.c,/cJSON.h,/LICENSE
+icu https://github.com/openharmony/third_party_icu c95f5dace56f4ff8b379e38214c28094b92ad215 /icu4c/source/common/,/icu4c/LICENSE
+ace_js2bundle https://github.com/openharmony/developtools_ace_js2bundle 1099024625a56911154767b617f5ba54bdbcb166 /ace-loader/src/,/ace-loader/package.json,/LICENSE
+i18n_lite https://github.com/openharmony/global_i18n_lite b204b412951f7461bb17bf7753147907c367e479 /frameworks/i18n/,/interfaces/kits/i18n/,/LICENSE
+system_fonts https://github.com/openharmony/utils_system_resources 4d96c1c7158103732b687e9ea47f4454f6df3ea4 /LICENSE_Fonts,/fonts/HarmonyOS_Sans_Regular.ttf,/fonts/HarmonyOS_Sans_Medium.ttf,/fonts/HarmonyOS_Sans_Bold.ttf

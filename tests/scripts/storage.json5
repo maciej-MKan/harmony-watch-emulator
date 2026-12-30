@@ -1,0 +1,4 @@
+[
+  { tap: "Storage" }, { expect: "Zażółć gęślą jaźń" }, { expect: "Bytes 1 0 255" }, { expect: "Missing 301" }, { expect: "Too long 202" },
+  { swipe: "right" }, { tap: "Storage" }, { expect: "Starts: 2" },
+]

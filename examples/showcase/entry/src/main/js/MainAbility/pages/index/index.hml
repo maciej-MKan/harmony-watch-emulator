@@ -1,0 +1,8 @@
+<div class="page" onswipe="onSwipe">
+  <text class="title">{{ $t('strings.title') }}</text>
+  <list class="menu" ref="menu">
+    <list-item for="{{items}}" class="item" onclick="open($item.page)">
+      <text class="item-text">{{ $item.name }}</text>
+    </list-item>
+  </list>
+</div>
