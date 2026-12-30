@@ -60,16 +60,23 @@ export class Engine extends EventEmitter {
       }
     });
     this.child.stdout!.on('data', (c: Buffer) => reader.push(c));
-    this.child.stderr!.setEncoding('utf8').on('data', (s: string) => this.emit('stderr', s));
+    this.child.stderr!.setEncoding('utf8').on('data', (s: string) => {
+      this.lastStderr = (this.lastStderr + s).slice(-2000);
+      this.emit('stderr', s);
+    });
     this.child.stdin!.on('error', () => { /* proces już się zakończył, zgłosi to exit */ });
     let failure: Error | null = null;
     this.child.on('error', (e) => { failure = e; if (this.child.pid === undefined) this.finish(127, null, failure); });
     this.child.on('close', (code, signal) => this.finish(code, signal, failure));
   }
 
+  private lastStderr = '';
+
   private finish(code: number | null, signal: string | null, failure: Error | null): void {
     if (this.exited) return;
     this.exited = true;
+    // Program ładujący (np. brak biblioteki) kończy proces kodem 127, zanim silnik cokolwiek zrobi.
+    if (code === 127 && !failure) failure = new Error(`The engine could not start: ${this.lastStderr.trim()}`);
     for (const r of this.replies.values()) r.reject(failure ?? new Error('The app is no longer running'));
     this.replies.clear();
     this.emit('exit', code, signal, failure);

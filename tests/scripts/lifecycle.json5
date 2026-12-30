@@ -1,0 +1,8 @@
+[
+  { wait: "Showcase" }, { expectNot: "Count: 0" },
+  { hide: true }, { wait: 200 }, { show: true }, { expect: "Showcase" },
+  { longPress: [204, 60] }, { key: "up" }, { crown: -30 }, { settle: true },
+  { swipe: [204, 380, 204, 200, 150] }, { expect: "System" },
+  { screenshot: "lifecycle.png" },
+  { back: true }, { expectExit: true },
+]

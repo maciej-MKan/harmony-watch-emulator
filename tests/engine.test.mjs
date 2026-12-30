@@ -10,7 +10,7 @@ import { launch, project, ROOT, SHOWCASE, tempDir } from './helpers.mjs';
 const PAGE = '.page { width: 100%; height: 100%; }';
 
 const scenarios = {
-  widgets: {}, storage: {}, system: { deviceId: 'gt5-46' },
+  widgets: {}, storage: {}, lifecycle: {}, system: { deviceId: 'gt5-46' },
   sensors: { language: 'pl', state: { ...defaultState(), heartRate: 99, battery: 15, network: 'wifi' } },
 };
 for (const [name, options] of Object.entries(scenarios)) {

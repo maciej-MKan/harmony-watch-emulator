@@ -39,11 +39,15 @@ jobs:
 
   test:
     needs: engine
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { engine: [release, sanitize] }
+      matrix:
+        include:
+          - { engine: release, os: ubuntu-24.04 }
+          # Biblioteka ASan musi pochodzić z tego samego systemu co kompilator.
+          - { engine: sanitize, os: ubuntu-22.04 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,7 +58,11 @@ jobs:
       - run: tar -xf engine.tar
       - run: npm test
         env:
-          ASAN_OPTIONS: detect_leaks=0
+          ASAN_OPTIONS: detect_leaks=0:log_path=${{ github.workspace }}/sanitizer
+      - name: Sanitizer reports
+        if: always()
+        run: |
+          if compgen -G 'sanitizer.*' > /dev/null; then cat sanitizer.*; exit 1; fi
       - run: node dist/cli.js run examples/showcase --screenshot showcase.png
       - uses: actions/upload-artifact@v4
         with: { name: 'screenshot-${{ matrix.engine }}', path: showcase.png }
