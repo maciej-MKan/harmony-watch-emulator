@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createCipheriv, generateKeyPairSync } from 'node:crypto';
+import { createCipheriv, createHmac, generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -7,6 +7,7 @@ import { zipSync } from 'fflate';
 import { CompileError, openPackage, readBin, writeBin } from '../dist/index.js';
 import { compileHml } from '../dist/compiler/hml.js';
 import { cipher } from '../dist/services/cipher.js';
+import { Huks } from '../dist/services/ohos.js';
 import { AppFiles, KeyValueStore } from '../dist/services/storage.js';
 import { defaultState, patchState } from '../dist/state.js';
 import { FrameReader } from '../dist/engine.js';
@@ -162,4 +163,20 @@ test('kompilator daje to samo co oficjalny ace-loader', async (t) => {
   t.after(app.dispose);
   const expected = JSON.parse(readFileSync(path.join(FIXTURE, 'expected.json'), 'utf8'));
   for (const page of pages()) assert.deepEqual(evaluate(path.join(app.appPath, `${page}.js`)), expected[page], page);
+});
+
+test('huks: GCM dokleja znacznik, HMAC i trwałość kluczy', (t) => {
+  const dir = tempDir(t), u = 2 << 28, b = 5 << 28, call = (h, m, key, properties, text = '') => h.call(m, { key, properties, hex: Buffer.from(text, 'latin1').toString('hex') });
+  const gcm = (purpose, extra = []) => [{ tag: u | 1, value: 20 }, { tag: u | 2, value: purpose }, { tag: u | 3, value: 256 }, { tag: u | 6, value: 32 }, { tag: b | 9, value: { hex: '00'.repeat(12) } }, ...extra];
+  call(new Huks(dir), 'generate', 'k', gcm(3));
+  const h = new Huks(dir);
+  const sealed = call(h, 'finish', call(h, 'init', 'k', gcm(1)).handle, [], 'abc').hex;
+  assert.equal(sealed.length, (3 + 16) * 2);
+  const open = (tag) => call(h, 'finish', call(h, 'init', 'k', gcm(2, [{ tag: b | 10009, value: { hex: tag } }])).handle, [], Buffer.from(sealed.slice(0, 6), 'hex').toString('latin1')).hex;
+  assert.equal(open(sealed.slice(6)), '616263');
+  assert.throws(() => open('00'.repeat(16)), (e) => e.code === 12000006);
+  const mac = [{ tag: u | 1, value: 50 }, { tag: u | 2, value: 128 }, { tag: u | 3, value: 256 }, { tag: u | 4, value: 12 }];
+  call(h, 'import', 'm', mac, 'k'.repeat(32));
+  assert.equal(call(h, 'finish', call(h, 'init', 'm', mac).handle, [], 'x').hex, createHmac('sha256', 'k'.repeat(32)).update('x').digest('hex'));
+  assert.throws(() => call(h, 'init', 'm', gcm(1)), (e) => e.code === 12000003);
 });

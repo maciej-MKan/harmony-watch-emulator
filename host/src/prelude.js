@@ -195,6 +195,8 @@
     'system.vibrator': function () { return { vibrate: method('vibrator.vibrate') }; }
   };
 
+  //# @ohos
+
   g.requireNative = function (name) {
     if (cache[name]) return cache[name];
     var module = modules[name] ? modules[name]() : native(name);

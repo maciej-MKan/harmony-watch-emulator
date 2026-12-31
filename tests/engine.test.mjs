@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { addMapping, GenMapping, toEncodedMap } from '@jridgewell/gen-mapping';
 import JSON5 from 'json5';
+import { WebSocketServer } from 'ws';
 import { defaultState, findDevice, openPackage, patchState, runScript, Session, sleep } from '../dist/index.js';
 import { encodePng } from '../dist/png.js';
 import { launch, project, ROOT, SHOWCASE, tempDir } from './helpers.mjs';
@@ -152,4 +153,59 @@ test('obrazek PNG z projektu jest rysowany', async (t) => {
   const { session } = await launch(t, dir);
   await session.settle();
   assert.deepEqual([...session.pixels.subarray((10 * 408 + 10) * 4, (10 * 408 + 10) * 4 + 3)], [10, 200, 30]);
+});
+
+test('@ohos: http, webSocket, cryptoFramework, huks i screenLock', async (t) => {
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; }).on('end', () => {
+      if (req.url === '/bin') { res.setHeader('content-type', 'application/octet-stream'); res.end(Buffer.from([1, 254])); return; }
+      res.statusCode = 201;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ m: req.method, body, type: req.headers['content-type'] }));
+    });
+  });
+  const ws = new WebSocketServer({ server });
+  ws.on('connection', (s) => s.on('message', (d, binary) => s.send(d, { binary })));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { ws.close(); server.closeAllConnections(); server.close(); });
+  const spare = createServer().listen(0, '127.0.0.1');
+  await new Promise((r) => spare.on('listening', r));
+  const closed = spare.address().port;
+  await new Promise((r) => spare.close(r));
+  const base = `127.0.0.1:${server.address().port}`;
+  const { session } = await launch(t, project(tempDir(t), { css: PAGE, hml: '<div class="page"><text id="r">{{r}}</text></div>',
+    js: `import http from '@ohos.net.http'; import webSocket from '@ohos.net.webSocket'; import crypto from '@ohos.security.cryptoFramework';
+      import huks from '@ohos.security.huks'; import lock from '@ohos.screenLock';
+      const bytes = (s) => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+      export default { data: { r: 'start' }, onInit() {
+        const out = [], page = this, T = huks.HuksTag;
+        const aes = (purpose) => [{ tag: T.HUKS_TAG_ALGORITHM, value: 20 }, { tag: T.HUKS_TAG_KEY_SIZE, value: 128 }, { tag: T.HUKS_TAG_PURPOSE, value: purpose },
+          { tag: T.HUKS_TAG_PADDING, value: 5 }, { tag: T.HUKS_TAG_BLOCK_MODE, value: 2 }, { tag: T.HUKS_TAG_IV, value: bytes('0123456789abcdef') }];
+        const step = (name) => (v) => { out.push(name + ':' + v); };
+        http.createHttp().request('http://${base}/a', { method: http.RequestMethod.POST, extraData: { a: 1 }, expectDataType: http.HttpDataType.OBJECT })
+          .then((r) => step('http')([r.responseCode, r.result.m, r.result.body, r.result.type].join()))
+          .then(() => http.createHttp().request('http://${base}/bin')).then((r) => step('bin')(new Uint8Array(r.result)[1]))
+          .then(() => http.createHttp().request('http://127.0.0.1:${closed}/')).then(step('never'), (e) => step('err')(e.code))
+          .then(() => new Promise((done) => {
+            const s = webSocket.createWebSocket();
+            s.on('open', () => s.send('ping'));
+            s.on('message', (e, d) => { step('ws')(d); s.close(); });
+            s.on('close', (e, d) => { step('closed')(d.code); done(); });
+            s.connect('ws://${base}/');
+          }))
+          .then(() => { const md = crypto.createMd('SHA256'); md.updateSync({ data: bytes('abc') }); step('sha')(md.digestSync().data[0] + '/' + md.getMdLength()); })
+          .then(() => crypto.createRandom().generateRandom(5)).then((b) => step('rnd')(b.data.length))
+          .then(() => { try { crypto.createMd('X'); } catch (e) { step('md')(e.code); } })
+          .then(() => huks.generateKeyItem('k', { properties: aes(3) }))
+          .then(() => huks.initSession('k', { properties: aes(1) })).then((s) => huks.finishSession(s.handle, { properties: aes(1), inData: bytes('secret') }))
+          .then((r) => huks.initSession('k', { properties: aes(2) }).then((s) => huks.finishSession(s.handle, { properties: aes(2), inData: r.outData })))
+          .then((r) => step('huks')(String.fromCharCode.apply(null, r.outData)))
+          .then(() => new Promise((done) => huks.initSession('none', { properties: aes(1) }, (e) => { step('huksErr')(e.code); done(); })))
+          .then(() => lock.isScreenLocked()).then(step('lock'))
+          .then(() => { page.r = out.join(' '); }, (e) => { page.r = 'FAIL ' + e + ' after ' + out.join(' '); });
+      } };` }));
+  let text = 'start';
+  for (let i = 0; i < 60 && text === 'start'; i++) { await sleep(50); text = (await session.find('#r')).text; }
+  assert.equal(text, 'http:201,POST,{"a":1},application/json bin:254 err:2300007 ws:ping closed:1000 sha:186/32 rnd:5 md:801 huks:secret huksErr:12000011 lock:false');
 });

@@ -9,6 +9,7 @@ import type { AppPackage } from './package.js';
 import { encodePng } from './png.js';
 import { Network, type NetLog } from './services/network.js';
 import { cipher } from './services/cipher.js';
+import { CryptoFramework, Huks, WebSockets } from './services/ohos.js';
 import { AppFiles, invalid, KeyValueStore, ServiceError } from './services/storage.js';
 import { defaultState, patchState, type WatchState } from './state.js';
 
@@ -58,6 +59,9 @@ export class Session extends EventEmitter {
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly listening = new Set<string>();
   private scan: NodeJS.Timeout | undefined;
+  private readonly crypto = new CryptoFramework();
+  private readonly huks: Huks;
+  private readonly sockets: WebSockets;
   private stopping = false;
   private lastFrame = 0;
   private stderr = '';
@@ -77,6 +81,8 @@ export class Session extends EventEmitter {
     this.storage = new KeyValueStore(data);
     this.files = new AppFiles(path.join(data, 'files'));
     this.network = new Network(() => this.state, (e: NetLog) => this.emit('net', e), (uri) => this.files.resolve(uri));
+    this.huks = new Huks(data);
+    this.sockets = new WebSockets(() => this.state.network !== 'none', (name, event) => { if (!this.stopping) this.engine.send({ t: 'event', name, data: event }); });
     this.pixels = Buffer.alloc(this.device.width * this.device.height * 4);
 
     const dir = engineDir();
@@ -94,7 +100,8 @@ export class Session extends EventEmitter {
     this.engine.on('stderr', (s: string) => this.readStderr(s));
     this.engine.on('exit', (code: number | null, signal: string | null, failure: Error | null) => this.finish(code, signal, failure));
 
-    const prelude = readFileSync(new URL('./prelude.js', import.meta.url), 'utf8').replace(/^\s*\/\*.*?\*\/\s*/s, '');
+    const asset = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8').replace(/^\s*\/\*.*?\*\/\s*/s, '');
+    const prelude = asset('./prelude.js').replace(/^.*\/\/# @ohos.*$/m, () => this.ohosModules(asset('./prelude-ohos.js')));
     const config = { locale: { language, countryOrRegion: this.locale.region, dir: ['ar', 'fa', 'he', 'ur'].includes(language) ? 'rtl' : 'ltr' },
       screen: { width: this.device.width, height: this.device.height, round: this.device.shape === 'circle', density: this.device.ppi / 160 } };
     // Silnik otwiera zawsze pages/index/index, o ile nie dostanie innej strony.
@@ -116,6 +123,14 @@ export class Session extends EventEmitter {
 
   private log(level: Level, text: string): void { this.emit('log', { level, text }); }
 
+  /** Wybiera części prelude-ohos.js, do których odwołuje się kod paczki. */
+  private ohosModules(source: string): string {
+    const code = ['app', ...this.app.pages].flatMap((p) => ['.js', '.bc'].map((ext) => path.join(this.app.appPath, p + ext)))
+      .filter((f) => existsSync(f)).map((f) => readFileSync(f, 'latin1')).join('\n');
+    const [common, ...parts] = source.split(/^\/\/# /m).filter((p) => p.trim()).map((p) => [p.slice(0, p.indexOf('\n')).trim(), p.slice(p.indexOf('\n'))]);
+    const used = parts.filter(([name]) => code.includes(`ohos.${name}`));
+    return used.length ? [common, ...used].map((p) => p[1]).join('') : '';
+  }
   private mapFile(file: string): string | undefined {
     return [this.options.maps, this.app.appPath].map((dir) => dir && path.join(dir, `${file}.map`)).find((f) => f && existsSync(f));
   }
@@ -187,6 +202,7 @@ export class Session extends EventEmitter {
     this.timers.clear();
     clearInterval(this.scan);
     this.network.abort();
+    this.sockets.abort();
     if (!this.result) {
       this.result = this.stopping || (code === 0 && !signal) ? { reason: 'stopped', message: 'Stopped' }
         : code === 10 ? { reason: 'fatal', message: 'JavaScript heap limit exceeded (JS_HEAP_OOM)' } // kod JerryScript
@@ -228,6 +244,9 @@ export class Session extends EventEmitter {
     const s = this.state, [module, method] = name.split('.', 2);
     if (module === 'file') return this.files.call(method, o);
     if (module === 'cipher') return cipher(method, o);
+    if (module === 'crypto') return this.crypto.call(method, o);
+    if (module === 'huks') return this.huks.call(method, o);
+    if (module === 'webSocket') return this.sockets.call(method, o);
     switch (name) {
       case 'battery.getStatus': return { charging: s.charging, level: s.battery / 100 };
       case 'brightness.getValue': return { value: s.brightness };
@@ -248,6 +267,10 @@ export class Session extends EventEmitter {
         region: this.locale.region, windowWidth: this.device.width, windowHeight: this.device.height,
         screenDensity: this.device.ppi / 160, screenShape: this.device.shape, apiVersion: this.app.targetApi, deviceType: 'liteWearable' };
       case 'fetch.fetch': return this.network.fetch(o);
+      case 'http.request': return this.network.http(o);
+      case 'http.destroy': this.network.destroyHttp(o.id); return undefined;
+      case 'screenLock.isScreenLocked': case 'screenLock.isSecureMode': return false;
+      case 'screenLock.unlockScreen': return undefined;
       case 'request.upload': return this.network.upload(o);
       case 'request.download': return this.network.download(o);
       case 'request.onDownloadComplete': return this.network.onDownloadComplete(o);
@@ -403,6 +426,7 @@ export class Session extends EventEmitter {
   }
   clearData(): void {
     this.storage.clear();
+    this.huks.clear();
     const root = this.files.resolve('internal://app');
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { recursive: true });

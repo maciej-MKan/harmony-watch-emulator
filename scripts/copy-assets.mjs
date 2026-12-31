@@ -1,3 +1,3 @@
 import { chmodSync, copyFileSync } from 'node:fs';
-copyFileSync('host/src/prelude.js', 'dist/prelude.js');
+for (const name of ['prelude.js', 'prelude-ohos.js']) copyFileSync(`host/src/${name}`, `dist/${name}`);
 chmodSync('dist/cli.js', 0o755);
