@@ -2,11 +2,13 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import type { DeviceProfile } from './devices.js';
 import { Engine, engineDir, type Message } from './engine.js';
 import type { AppPackage } from './package.js';
 import { encodePng } from './png.js';
 import { Network, type NetLog } from './services/network.js';
+import { cipher } from './services/cipher.js';
 import { AppFiles, invalid, KeyValueStore, ServiceError } from './services/storage.js';
 import { defaultState, patchState, type WatchState } from './state.js';
 
@@ -18,6 +20,10 @@ export interface SessionOptions {
   dataDir?: string;
   page?: string;
   state?: WatchState;
+  /** Uruchamia skompilowane migawki .bc zamiast .js, jak zegarek. */
+  snapshot?: boolean;
+  /** Katalog z plikami .js.map w układzie paczki, gdy nie ma ich w niej samej. */
+  maps?: string;
 }
 export interface ViewNode {
   type: string; id?: string; text?: string; value?: number;
@@ -51,11 +57,13 @@ export class Session extends EventEmitter {
   private readonly network: Network;
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly listening = new Set<string>();
+  private scan: NodeJS.Timeout | undefined;
   private stopping = false;
   private lastFrame = 0;
   private stderr = '';
   private thrown = '';
   private flushTimer: NodeJS.Timeout | undefined;
+  private readonly traces = new Map<string, TraceMap | null>();
   private readonly locale: { language: string; region: string };
 
   constructor(readonly app: AppPackage, readonly options: SessionOptions) {
@@ -87,7 +95,8 @@ export class Session extends EventEmitter {
     this.engine.on('exit', (code: number | null, signal: string | null, failure: Error | null) => this.finish(code, signal, failure));
 
     const prelude = readFileSync(new URL('./prelude.js', import.meta.url), 'utf8').replace(/^\s*\/\*.*?\*\/\s*/s, '');
-    const config = { locale: { language, countryOrRegion: this.locale.region, dir: ['ar', 'fa', 'he', 'ur'].includes(language) ? 'rtl' : 'ltr' } };
+    const config = { locale: { language, countryOrRegion: this.locale.region, dir: ['ar', 'fa', 'he', 'ur'].includes(language) ? 'rtl' : 'ltr' },
+      screen: { width: this.device.width, height: this.device.height, round: this.device.shape === 'circle', density: this.device.ppi / 160 } };
     // Silnik otwiera zawsze pages/index/index, o ile nie dostanie innej strony.
     const first = app.pages[0] ?? 'pages/index/index';
     const page = options.page ?? (first === 'pages/index/index' ? '' : first);
@@ -96,7 +105,8 @@ export class Session extends EventEmitter {
       fontDir: `${path.join(dir, 'fonts')}/`, language, region: this.locale.region, deviceType: 'liteWearable',
       appPath: app.appPath, bundleName: app.bundleName, page, dataRoot: data,
       prelude: `this.__hwemuConfig=${JSON.stringify(config)};\n${prelude}`,
-      compatibleApi: app.compatibleApi, targetApi: app.targetApi, snapshot: false,
+      compatibleApi: app.compatibleApi, targetApi: app.targetApi, snapshot: options.snapshot === true,
+      columns: this.hasColumns(),
     });
     setImmediate(() => {
       if (!options.page && page) this.log('warn', `The first page is ${first}; watches expect pages/index/index`);
@@ -106,9 +116,30 @@ export class Session extends EventEmitter {
 
   private log(level: Level, text: string): void { this.emit('log', { level, text }); }
 
+  private mapFile(file: string): string | undefined {
+    return [this.options.maps, this.app.appPath].map((dir) => dir && path.join(dir, `${file}.map`)).find((f) => f && existsSync(f));
+  }
+  /** Silnik dokłada kolumny kosztem pamięci JS i mieści wtedy tylko 4095 wierszy, więc włączamy je tylko dla kodu z mapami. */
+  private hasColumns(): boolean {
+    const files = ['app', ...this.app.pages].map((p) => `${p}.js`).filter((f) => existsSync(path.join(this.app.appPath, f)));
+    return files.some((f) => this.mapFile(f)) && files.every((f) => readFileSync(path.join(this.app.appPath, f), 'utf8').split('\n').length < 4096);
+  }
+  private original(file: string, line: number, column: number): string | null {
+    if (!this.traces.has(file)) {
+      const map = this.mapFile(file);
+      this.traces.set(file, map ? new TraceMap(readFileSync(map, 'utf8')) : null);
+    }
+    const trace = this.traces.get(file);
+    const at = trace && originalPositionFor(trace, { line, column: Math.max(0, column - 1) });
+    // Nazwy z webpacka mają przedrostek z położeniem projektu i dopisek ?entry.
+    return at?.source ? `${at.source.replace(/^.*?\/js\/[^/]+\//, '').replace(/^webpack:\/+|\?.*$/g, '')}:${at.line}` : null;
+  }
+
   /** Zamienia miejsce w skompilowanym pliku na plik i wiersz źródła, jeśli znamy mapę. */
   private locate(text: string): string {
-    return text.replaceAll(`${this.app.appPath}/`, '').replace(/([\w./-]+\.js):(\d+)(?::\d+)?/g, (all, file: string, line: string) => {
+    return text.replaceAll(`${this.app.appPath}/`, '').replace(/([\w./-]+\.js):(\d+)(?::(\d+))?/g, (all, file: string, line: string, column = '1') => {
+      const original = this.original(file, Number(line), Number(column));
+      if (original) return original;
       const map = path.join(this.app.appPath, `${file}.lines`);
       if (!existsSync(map)) return all;
       const start = (JSON.parse(readFileSync(map, 'utf8')) as [number, string][]).filter((s) => s[0] <= Number(line)).at(-1);
@@ -140,7 +171,7 @@ export class Session extends EventEmitter {
       const frame = this.thrown && /\]: ?\d+: (.*?)\(\), (.*)/.exec(line);
       const at = frame && this.locate(frame[2]);
       // Ramki bez pliku źródłowego to opakowanie dodane przez kompilator i preludium.
-      if (at && !/^$|^undefined|\.hml$/.test(at)) this.thrown += `\n    at ${frame[1] === '<GLOBAL>' ? '' : `${frame[1]} `}(${at})`;
+      if (at && !/^$|^undefined|\.hml$|^webpack\//.test(at)) this.thrown += `\n    at ${frame[1] === '<GLOBAL>' ? '' : `${frame[1]} `}(${at})`;
       // Stos przychodzi w kolejnych wierszach, czasem w osobnym odczycie.
       if (thrown || frame) {
         clearTimeout(this.flushTimer);
@@ -154,6 +185,7 @@ export class Session extends EventEmitter {
     this.flushThrown();
     for (const t of this.timers.values()) clearInterval(t);
     this.timers.clear();
+    clearInterval(this.scan);
     this.network.abort();
     if (!this.result) {
       this.result = this.stopping || (code === 0 && !signal) ? { reason: 'stopped', message: 'Stopped' }
@@ -195,6 +227,7 @@ export class Session extends EventEmitter {
   private service(name: string, o: Record<string, any>): unknown {
     const s = this.state, [module, method] = name.split('.', 2);
     if (module === 'file') return this.files.call(method, o);
+    if (module === 'cipher') return cipher(method, o);
     switch (name) {
       case 'battery.getStatus': return { charging: s.charging, level: s.battery / 100 };
       case 'brightness.getValue': return { value: s.brightness };
@@ -234,6 +267,14 @@ export class Session extends EventEmitter {
         return undefined;
       case 'notification.show': this.emit('notification', { title: String(o.contentTitle ?? ''), text: String(o.contentText ?? '') }); return undefined;
       case 'package.hasInstalled': return { result: o.bundleName === this.app.bundleName };
+      case 'bluetooth.startBLEScan': {
+        const found = () => { if (this.listening.has('bleFound')) this.push('bleFound'); };
+        clearInterval(this.scan);
+        this.scan = setInterval(found, Math.max(100, Number(o.interval) || 1000));
+        setImmediate(found);
+        return undefined;
+      }
+      case 'bluetooth.stopBLEScan': clearInterval(this.scan); this.scan = undefined; return undefined;
       case 'events.on': this.listen(String(o.event), o.interval); return undefined;
       case 'events.off': this.unlisten(String(o.event)); return undefined;
       default: throw new ServiceError(200, `${name} is not emulated`);
@@ -254,6 +295,7 @@ export class Session extends EventEmitter {
       case 'heartRate': return { heartRate: s.onBody ? s.heartRate : 0 };
       case 'onBodyState': return { value: s.onBody };
       case 'location': return { ...s.location, time: Date.now() };
+      case 'bleFound': return { devices: s.bleDevices };
       case 'network': return { type: s.network, metered: s.network === '4g' };
       default: return null;
     }
@@ -271,6 +313,8 @@ export class Session extends EventEmitter {
     if (!this.eventData(name)) throw invalid();
     this.unlisten(name);
     this.listening.add(name);
+    // Urządzenia Bluetooth zgłasza dopiero skanowanie.
+    if (name === 'bleFound') return;
     this.push(name);
     const periods: Record<string, number> = { game: 20, ui: 60, normal: 200 };
     const continuous = ['accelerometer', 'gyroscope', 'deviceOrientation'].includes(name);
@@ -289,7 +333,7 @@ export class Session extends EventEmitter {
     const before = [...this.listening].map((n) => JSON.stringify({ ...this.eventData(n), time: 0 }));
     this.state = patchState(this.state, patch);
     [...this.listening].forEach((n, i) => {
-      if (JSON.stringify({ ...this.eventData(n), time: 0 }) !== before[i]) this.push(n);
+      if (n !== 'bleFound' && JSON.stringify({ ...this.eventData(n), time: 0 }) !== before[i]) this.push(n);
     });
     this.emit('state', this.state);
   }

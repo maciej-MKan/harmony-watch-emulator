@@ -21,6 +21,8 @@
 #include "js_debugger_config.h"
 #include "product_adapter.h"
 
+extern "C" int hwemu_track_columns; // jerryscript-0001
+
 using namespace hwemu;
 using namespace OHOS::ACELite;
 
@@ -128,6 +130,7 @@ void LoadConfig(cJSON *m)
     c.compatibleApi = Int(m, "compatibleApi", 6);
     c.targetApi = Int(m, "targetApi", 6);
     c.snapshot = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m, "snapshot"));
+    c.columns = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m, "columns"));
 }
 
 class App {
@@ -135,6 +138,7 @@ public:
     void Launch()
     {
         AppConfig &c = Config();
+        hwemu_track_columns = c.columns;
         Display::Get().Setup(static_cast<uint16_t>(c.width), static_cast<uint16_t>(c.height), c.round, c.fontDir);
         OHOS::RootView::GetInstance()->SetPosition(0, 0);
         OHOS::RootView::GetInstance()->SetWidth(static_cast<int16_t>(c.width));

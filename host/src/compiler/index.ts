@@ -5,6 +5,7 @@ import presetEnv from '@babel/preset-env';
 import JSON5 from 'json5';
 import { compileHml } from './hml.js';
 import { compileCss, type Warn } from './css.js';
+import { STYLE_EXTENSIONS } from './styles.js';
 
 export interface Diagnostic { level: 'warn' | 'error'; file: string; line?: number; message: string }
 
@@ -125,7 +126,7 @@ export async function compileProject(main: string, out: string): Promise<Diagnos
   const roots = [src, path.resolve(main, '../../oh_modules'), path.resolve(main, '../../../oh_modules'), path.resolve(main, '../../../node_modules')]
     .filter(existsSync);
   const relative = (file: string) => (path.isAbsolute(file) ? path.relative(src, file) : file);
-  const warn = (file: string): Warn => (message, line) => {
+  const warn = (compiled: string): Warn => (message, line, file = compiled) => {
     // Babel może odwiedzić ten sam węzeł kilka razy.
     if (!diagnostics.some((d) => d.file === relative(file) && d.line === line && d.message === message)) {
       diagnostics.push({ level: 'warn', file: relative(file), line, message });
@@ -147,14 +148,10 @@ export async function compileProject(main: string, out: string): Promise<Diagnos
   const pages = js.pages.map((page: string) => attempt(`${page}.hml`, async () => {
     const base = path.join(src, page), dir = path.dirname(base);
     if (!existsSync(`${base}.hml`)) throw new Error('page is listed in config.json but the file does not exist');
-    for (const ext of ['less', 'scss', 'sass']) {
-      if (existsSync(`${base}.${ext}`)) throw new Error(`.${ext} styles are not supported yet, use .css`);
-    }
     const render = compileHml(readFileSync(`${base}.hml`, 'utf8'), warn(`${base}.hml`));
     let sheet = {};
-    if (existsSync(`${base}.css`)) {
-      await attempt(`${page}.css`, async () => { sheet = compileCss(`${base}.css`, src, warn(`${base}.css`)); });
-    }
+    const style = STYLE_EXTENSIONS.find((ext) => existsSync(`${base}.${ext}`));
+    if (style) await attempt(`${page}.${style}`, async () => { sheet = compileCss(`${base}.${style}`, src, warn(`${base}.${style}`)); });
     const name = path.basename(base);
     const script = existsSync(`${base}.js`) ? `var page = require('./${name}.js');\npage = page.__esModule ? page.default : page;` : 'var page = {};';
     const code = `${script}\npage.styleSheet = ${JSON.stringify(sheet)};\npage.render = ${render};\nmodule.exports = new ViewModel(page);`;

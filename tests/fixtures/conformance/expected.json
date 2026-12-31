@@ -1,0 +1,447 @@
+{
+ "pages/index/index": {
+  "styles": {
+   "classSelectors": {
+    "page": {
+     "width": "100%"
+    }
+   }
+  },
+  "tree": {
+   "children": [
+    {
+     "attrs": {
+      "id": "title",
+      "value": "Hello Ola!"
+     },
+     "dynamicStyle": {
+      "color": "#ff0000"
+     },
+     "staticClass": [
+      "title"
+     ],
+     "staticStyle": {
+      "fontSize": 30
+     },
+     "tag": "text"
+    },
+    {
+     "attrs": {
+      "value": 4
+     },
+     "tag": "text"
+    },
+    {
+     "attrs": {
+      "value": "yes / A y"
+     },
+     "tag": "text"
+    },
+    {
+     "attrs": {
+      "value": "plain text"
+     },
+     "tag": "text"
+    },
+    {
+     "attrs": {
+      "type": "button",
+      "value": "Go"
+     },
+     "onBubbleEvents": {
+      "click": [
+       [
+        "add",
+        2,
+        "Ola",
+        "$event"
+       ]
+      ],
+      "longpress": "hold"
+     },
+     "tag": "input"
+    },
+    {
+     "attrs": {
+      "src": "/common/a.png"
+     },
+     "staticStyle": {
+      "height": "50%",
+      "width": 40
+     },
+     "tag": "image"
+    },
+    {
+     "attrs": {
+      "max": 10,
+      "min": 0,
+      "value": 3
+     },
+     "onBubbleEvents": {
+      "change": "moved"
+     },
+     "tag": "slider"
+    },
+    {
+     "attrs": {
+      "percent": 45,
+      "type": "arc"
+     },
+     "tag": "progress"
+    },
+    {
+     "attrs": {
+      "value": "x"
+     },
+     "catchBubbleEvents": {
+      "touchstart": "grabbed"
+     },
+     "onBubbleEvents": {
+      "touchend": "ended"
+     },
+     "tag": "text"
+    }
+   ],
+   "onBubbleEvents": {
+    "click": "tapPage",
+    "swipe": "swiped"
+   },
+   "staticClass": [
+    "page",
+    "wide"
+   ],
+   "tag": "div"
+  }
+ },
+ "pages/control/control": {
+  "styles": {
+   "classSelectors": {
+    "row": {
+     "height": 20
+    }
+   }
+  },
+  "tree": {
+   "children": [
+    {
+     "if": false,
+     "then": {
+      "attrs": {
+       "value": "big"
+      },
+      "tag": "text"
+     }
+    },
+    {
+     "if": true,
+     "then": {
+      "attrs": {
+       "value": "two"
+      },
+      "tag": "text"
+     }
+    },
+    {
+     "if": false,
+     "then": {
+      "attrs": {
+       "value": "other"
+      },
+      "tag": "text"
+     }
+    },
+    {
+     "attrs": {
+      "show": false,
+      "value": "shown"
+     },
+     "tag": "text"
+    },
+    {
+     "children": [
+      {
+       "for": [
+        {
+         "children": [
+          {
+           "attrs": {
+            "value": "0: a"
+           },
+           "onBubbleEvents": {
+            "click": [
+             [
+              "pick",
+              {
+               "id": 7,
+               "name": "a"
+              },
+              0,
+              "$event"
+             ]
+            ]
+           },
+           "tag": "text"
+          }
+         ],
+         "key": 7,
+         "staticClass": [
+          "row"
+         ],
+         "tag": "list-item"
+        },
+        {
+         "children": [
+          {
+           "attrs": {
+            "value": "1: b"
+           },
+           "onBubbleEvents": {
+            "click": [
+             [
+              "pick",
+              {
+               "id": 8,
+               "name": "b"
+              },
+              1,
+              "$event"
+             ]
+            ]
+           },
+           "tag": "text"
+          }
+         ],
+         "key": 8,
+         "staticClass": [
+          "row"
+         ],
+         "tag": "list-item"
+        }
+       ]
+      }
+     ],
+     "tag": "list"
+    },
+    {
+     "for": [
+      {
+       "children": [
+        {
+         "attrs": {
+          "value": "a"
+         },
+         "tag": "text"
+        }
+       ],
+       "tag": "div"
+      },
+      {
+       "children": [
+        {
+         "attrs": {
+          "value": "b"
+         },
+         "tag": "text"
+        }
+       ],
+       "tag": "div"
+      }
+     ]
+    },
+    {
+     "for": [
+      {
+       "children": [
+        {
+         "attrs": {
+          "value": "0-a"
+         },
+         "tag": "text"
+        },
+        {
+         "if": false,
+         "then": {
+          "attrs": {
+           "value": "second"
+          },
+          "tag": "text"
+         }
+        }
+       ],
+       "tag": "div"
+      },
+      {
+       "children": [
+        {
+         "attrs": {
+          "value": "1-b"
+         },
+         "tag": "text"
+        },
+        {
+         "if": true,
+         "then": {
+          "attrs": {
+           "value": "second"
+          },
+          "tag": "text"
+         }
+        }
+       ],
+       "tag": "div"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "index": 0,
+      "loop": false,
+      "vertical": true
+     },
+     "children": [
+      {
+       "children": [
+        {
+         "attrs": {
+          "value": "a"
+         },
+         "tag": "text"
+        }
+       ],
+       "tag": "stack"
+      }
+     ],
+     "tag": "swiper"
+    }
+   ],
+   "tag": "div"
+  }
+ },
+ "pages/styles/styles": {
+  "styles": {
+   "@keyframes": {
+    "spin": [
+     {
+      "backgroundColor": 16711680,
+      "time": 0,
+      "transform": {
+       "translateX": "10px"
+      }
+     },
+     {
+      "backgroundColor": 16711680,
+      "opacity": 0.3,
+      "time": 50,
+      "transform": {
+       "translateX": "10px"
+      }
+     },
+     {
+      "backgroundColor": 16711680,
+      "opacity": 0.3,
+      "time": 100,
+      "transform": {
+       "rotate": "360deg"
+      }
+     }
+    ]
+   },
+   "@media": [
+    {
+     "classSelectors": {
+      "a": {
+       "width": 200
+      }
+     },
+     "condition": "screen and (min-width: 400px)"
+    }
+   ],
+   "classSelectors": {
+    "a": {
+     "backgroundColor": 11189196,
+     "borderBottomColor": 1122867,
+     "borderBottomWidth": 2,
+     "borderLeftColor": 1122867,
+     "borderLeftWidth": 2,
+     "borderRightColor": 1122867,
+     "borderRightWidth": 2,
+     "borderTopColor": 1122867,
+     "borderTopWidth": 2,
+     "color": 16711680,
+     "color:active": 65280,
+     "height": "50%",
+     "marginBottom": 3,
+     "marginLeft": 2,
+     "marginRight": 2,
+     "marginTop": 1,
+     "opacity:active": 0.4,
+     "paddingBottom": 4,
+     "paddingLeft": 4,
+     "paddingRight": 4,
+     "paddingTop": 4,
+     "width": 100
+    },
+    "c": {
+     "fontFamily": "HYQiHei-65S",
+     "fontSize": 24,
+     "letterSpacing": 1,
+     "textAlign": "center"
+    },
+    "d": {
+     "fontFamily": "HYQiHei-65S",
+     "fontSize": 24,
+     "letterSpacing": 1,
+     "textAlign": "center"
+    },
+    "e": {
+     "animationDelay": "0ms",
+     "animationDuration": "500ms",
+     "animationFillMode": "forwards",
+     "animationIterationCount": "infinite",
+     "animationName": "spin",
+     "animationTimingFunction": "ease-in"
+    },
+    "f": {
+     "transform": "{\"rotate\":\"45deg\"}"
+    },
+    "g": {
+     "borderRadius": 12,
+     "borderTopWidth": 3,
+     "display": "none"
+    }
+   },
+   "idSelectors": {
+    "b": {
+     "backgroundImage": "url(/common/a.png)",
+     "flexDirection": "column",
+     "justifyContent": "space-between",
+     "left": -5
+    },
+    "shared": {
+     "backgroundColor": 11189196,
+     "opacity": 0.5
+    }
+   }
+  },
+  "tree": {
+   "attrs": {
+    "id": "b"
+   },
+   "children": [
+    {
+     "attrs": {
+      "value": "x"
+     },
+     "staticClass": [
+      "c"
+     ],
+     "tag": "text"
+    }
+   ],
+   "staticClass": [
+    "a"
+   ],
+   "tag": "div"
+  }
+ }
+}

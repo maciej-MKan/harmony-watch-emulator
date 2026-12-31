@@ -12,7 +12,7 @@ import { Session } from './session.js';
 import { defaultState, patchState, type WatchState } from './state.js';
 
 export interface ServerOptions {
-  port?: number; device?: string; language?: string; heapKb?: number; dataDir?: string; app?: string;
+  port?: number; device?: string; language?: string; heapKb?: number; dataDir?: string; snapshot?: boolean; maps?: string; app?: string;
 }
 export interface ServerHandle { url: string; open(source: string): Promise<void>; close(): Promise<void> }
 
@@ -81,7 +81,7 @@ export async function startServer(options: ServerOptions = {}): Promise<ServerHa
   const run = async () => {
     await stopSession();
     if (!app) return;
-    const s = new Session(app, { device, language, heapKb, dataDir: options.dataDir, state });
+    const s = new Session(app, { device, language, heapKb, dataDir: options.dataDir, snapshot: options.snapshot, maps: options.maps, state });
     session = s;
     const mine = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => { if (session === s) fn(...a); };
     s.on('frame', mine((f) => sendFrame(clients, f)));

@@ -26,6 +26,8 @@ Options:
   -l, --language <tag>     system language, e.g. pl or en-US (default en)
       --heap <kB>          JavaScript heap limit, 0 = 512 kB
       --data <dir>         where app data is kept
+      --snapshot           run .bc snapshots instead of .js when the package has them
+      --maps <dir>         .js.map files for a minified package
       --port <n>           GUI port (default: random)
       --no-open            do not open the browser
 
@@ -46,6 +48,7 @@ async function main(): Promise<number> {
     options: {
       device: { type: 'string', short: 'd', default: 'fit3' }, language: { type: 'string', short: 'l', default: 'en' },
       heap: { type: 'string', default: '0' }, data: { type: 'string' }, port: { type: 'string', default: '0' }, open: { type: 'boolean', default: true },
+      snapshot: { type: 'boolean' }, maps: { type: 'string' },
       page: { type: 'string' }, state: { type: 'string' }, script: { type: 'string' }, screenshot: { type: 'string' }, tree: { type: 'boolean' },
       time: { type: 'string' }, verbose: { type: 'boolean', short: 'v' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' },
     },
@@ -75,7 +78,7 @@ async function main(): Promise<number> {
     try { return await headless(app); } finally { app.dispose(); }
   }
 
-  const server = await startServer({ port: number('port'), device: o.device, language: o.language, heapKb: number('heap'), dataDir: o.data, app: command });
+  const server = await startServer({ port: number('port'), device: o.device, language: o.language, heapKb: number('heap'), dataDir: o.data, snapshot: o.snapshot, maps: o.maps, app: command });
   console.log(`Harmony Watch Emulator: ${server.url}\nPress Ctrl+C to quit.`);
   if (o.open) spawn('xdg-open', [server.url], { stdio: 'ignore', detached: true }).on('error', () => { /* adres jest już wypisany */ }).unref();
   await new Promise<void>((r) => { process.once('SIGINT', r); process.once('SIGTERM', r); });
@@ -84,7 +87,7 @@ async function main(): Promise<number> {
 
   async function headless(app: AppPackage): Promise<number> {
     const session = new Session(app, {
-      device: findDevice(o.device!), language: o.language, heapKb: number('heap'), dataDir: o.data, page: o.page,
+      device: findDevice(o.device!), language: o.language, heapKb: number('heap'), dataDir: o.data, snapshot: o.snapshot, maps: o.maps, page: o.page,
       state: o.state ? patchState(defaultState(), JSON5.parse(o.state)) : undefined,
     });
     session.on('log', (l) => (l.level === 'error' || l.level === 'warn' ? console.error : console.log)(`[${l.level}] ${l.text}`));

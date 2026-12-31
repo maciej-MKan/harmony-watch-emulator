@@ -1,9 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import colorNames from 'color-name';
 import postcss, { type AtRule, type ChildNode, type Declaration, type Rule } from 'postcss';
 
-export type Warn = (message: string, line?: number) => void;
+import { readStyle } from './styles.js';
+
+/** Plik podaje się tylko wtedy, gdy jest inny niż właśnie kompilowany. */
+export type Warn = (message: string, line?: number, file?: string) => void;
 type StyleValue = string | number | boolean | object;
 type Style = Record<string, StyleValue>;
 export interface StyleSheet {
@@ -56,6 +59,11 @@ export function convertDeclaration(prop: string, raw: string, warn: Warn, line?:
     const sides = [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]];
     return Object.fromEntries(['Top', 'Right', 'Bottom', 'Left'].map((s, i) => [`${name}${s}`, convertValue(sides[i])]));
   }
+  const border = /^border(Width|Color)$/.exec(name);
+  if (border) {
+    const one = border[1] === 'Color' ? normalizeColor(value) : value;
+    return Object.fromEntries(['Top', 'Right', 'Bottom', 'Left'].map((s) => [`border${s}${border[1]}`, convertValue(one)]));
+  }
   if (name === 'border') warn('`border` shorthand is ignored by watches, use border-width and border-color', line);
   if (name === 'transform') {
     const parsed = parseTransform(value);
@@ -68,7 +76,14 @@ export function convertDeclaration(prop: string, raw: string, warn: Warn, line?:
   return { [name]: convertValue(value.replace(/^(["'])(.*)\1$/, '$2')) };
 }
 
-export function compileCss(file: string, root: string, warn: Warn): StyleSheet {
+export function compileCss(file: string, root: string, report: Warn): StyleSheet {
+  let locate = (line: number, _column: number) => ({ file, line });
+  const position = (node: ChildNode) => node.source?.start && locate(node.source.start.line, node.source.start.column);
+  let current: ChildNode | null = null;
+  const warn = (message: string, node: ChildNode | null = current) => {
+    const at = node && position(node);
+    report(message, at?.line, at?.file);
+  };
   const sheet: StyleSheet = {};
   const seen = new Set<string>();
 
@@ -76,17 +91,18 @@ export function compileCss(file: string, root: string, warn: Warn): StyleSheet {
     const style = (pseudo: string) => {
       const out: Style = {};
       rule.walkDecls((d: Declaration) => {
-        for (const [k, v] of Object.entries(convertDeclaration(d.prop, d.value, warn, d.source?.start?.line))) out[k + pseudo] = v;
+        current = d;
+        for (const [k, v] of Object.entries(convertDeclaration(d.prop, d.value, (m) => warn(m)))) out[k + pseudo] = v;
       });
       return out;
     };
     for (const selector of rule.selectors) {
       const m = /^([.#])(.+?)(:[a-z]+)?$/.exec(selector.trim());
       if (!m) {
-        warn(`selector \`${selector}\` is ignored, watches support only .class and #id`, rule.source?.start?.line);
+        warn(`selector \`${selector}\` is ignored, watches support only .class and #id`, rule);
         continue;
       }
-      if (/[\s>+~]/.test(m[2])) warn(`descendant selector \`${selector}\` has no effect on watches`, rule.source?.start?.line);
+      if (/[\s>+~]/.test(m[2])) warn(`descendant selector \`${selector}\` has no effect on watches`, rule);
       const group = m[1] === '.' ? (target.classSelectors ??= {}) : (target.idSelectors ??= {});
       Object.assign((group[m[2]] ??= {}), style(m[3] ?? ''));
     }
@@ -98,10 +114,9 @@ export function compileCss(file: string, root: string, warn: Warn): StyleSheet {
     at.walkRules((rule) => {
       for (const selector of rule.selectors) {
         const time = selector === 'from' ? 0 : selector === 'to' ? 100 : parseFloat(selector);
-        const frame: Style = {};
-        rule.walkDecls((d) => { Object.assign(frame, convertDeclaration(d.prop, d.value, warn, d.source?.start?.line, true)); });
-        // Oficjalny kompilator przenosi kolor tła na kolejne klatki, które go nie podają.
-        if (last.backgroundColor !== undefined && frame.backgroundColor === undefined) frame.backgroundColor = last.backgroundColor;
+        // Oficjalny kompilator przenosi na kolejne klatki właściwości, których one nie podają.
+        const { time: _, ...frame }: Style = last;
+        rule.walkDecls((d) => { current = d; Object.assign(frame, convertDeclaration(d.prop, d.value, (m) => warn(m), undefined, true)); });
         last = frame;
         frames.push({ ...frame, time });
       }
@@ -109,17 +124,19 @@ export function compileCss(file: string, root: string, warn: Warn): StyleSheet {
     (sheet['@keyframes'] ??= {})[at.params.trim()] = frames.sort((a, b) => (a.time as number) - (b.time as number));
   };
 
-  const load = (current: string) => {
-    if (seen.has(current)) return;
-    seen.add(current);
-    const tree = postcss.parse(readFileSync(current, 'utf8'), { from: current });
+  const load = (name: string) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const outer = locate, style = readStyle(name, root);
+    locate = style.locate;
+    const tree = postcss.parse(style.css, { from: name });
     tree.each((node: ChildNode) => {
       if (node.type === 'rule') addRule(node, sheet);
       if (node.type !== 'atrule') return;
       if (node.name === 'import') {
         const target = node.params.replace(/^url\(|\)$/g, '').replace(/["']/g, '').trim();
-        const next = target.startsWith('/') ? path.join(root, target) : path.resolve(path.dirname(current), target);
-        if (!existsSync(next)) throw Object.assign(new Error(`cannot import ${target}`), { line: node.source?.start?.line });
+        const next = target.startsWith('/') ? path.join(root, target) : path.resolve(path.dirname(name), target);
+        if (!existsSync(next)) throw Object.assign(new Error(`cannot import ${target}`), position(node));
         load(next);
       } else if (node.name === 'keyframes') {
         addKeyframes(node);
@@ -128,9 +145,10 @@ export function compileCss(file: string, root: string, warn: Warn): StyleSheet {
         node.each((child) => { if (child.type === 'rule') addRule(child, media); });
         (sheet['@media'] ??= []).push({ condition: node.params, ...media });
       } else {
-        warn(`@${node.name} is not supported`, node.source?.start?.line);
+        warn(`@${node.name} is not supported`, node);
       }
     });
+    locate = outer;
   };
   load(file);
   return sheet;

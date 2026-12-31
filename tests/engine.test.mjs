@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
+import { addMapping, GenMapping, toEncodedMap } from '@jridgewell/gen-mapping';
 import JSON5 from 'json5';
-import { defaultState, runScript, sleep } from '../dist/index.js';
+import { defaultState, findDevice, openPackage, patchState, runScript, Session, sleep } from '../dist/index.js';
+import { encodePng } from '../dist/png.js';
 import { launch, project, ROOT, SHOWCASE, tempDir } from './helpers.mjs';
 
 const PAGE = '.page { width: 100%; height: 100%; }';
@@ -99,4 +101,55 @@ test('ułamki dziesiętne są wczytywane z dokładnością do ostatniego bitu', 
     if (await session.eval(`String(Number('${x}') === (${hi} * 134217728 + ${lo}) / Math.pow(2, ${e}))`) !== 'true') wrong.push(x);
   }
   assert.deepEqual(wrong, []);
+});
+
+test('Bluetooth, zapytania o media i szyfrowanie w aplikacji', async (t) => {
+  const { session } = await launch(t, project(tempDir(t), { css: PAGE, hml: '<div class="page"><text>{{r}}</text></div>',
+    js: `import ble from '@system.bluetooth'; import media from '@system.mediaquery'; import cipher from '@system.cipher';
+      export default { data: { r: '-' }, onInit() {
+        const m = ['screen and (min-width: 400)', '(width > 408)', '(100 <= width <= 500)', '(round-screen: true)', 'not (device-type: phone)', '(height < 100), (aspect-ratio <= 1)'].map((q) => +media.matchMedia(q).matches).join('');
+        cipher.aes({ action: 'encrypt', text: 'a', key: 'MDEyMzQ1Njc4OWFiY2RlZg==', success: (c) => {
+          ble.subscribeBLEFound({ success: (d) => { this.r = m + ' ' + c.text.length + ' ' + d.devices[0].addr; } });
+          ble.startBLEScan({ interval: 100 });
+        } });
+      } };` }), { state: patchState(defaultState(), { bleDevices: [{ addr: 'AA:BB' }] }) });
+  await session.find('101011 24 AA:BB');
+});
+
+test('błąd w zminifikowanej paczce wskazuje źródło z mapy', async (t) => {
+  const dir = tempDir(t), source = "export default { data: {},\n  onInit() {\n    let a = null;\n    this.b = 1;\n    a.boom();\n  } }";
+  const app = await openPackage(project(dir, { css: PAGE, hml: '<div class="page"></div>', js: source }));
+  // Tak wygląda kod z DevEco: jeden wiersz i osobna mapa.
+  const code = 'new ViewModel({styleSheet:{},render:function(vm){var _c=vm._c||_c;return _c("div",{})},onInit:function(){var a=null;this.b=1;a.boom();}});';
+  const file = path.join(app.appPath, 'pages/index/index.js');
+  rmSync(`${file}.lines`);
+  writeFileSync(file, code);
+  const map = new GenMapping({ file: 'index.js' });
+  for (const [text, line] of [['var a', 3], ['this.b', 4], ['a.boom', 5]]) {
+    addMapping(map, { generated: { line: 1, column: code.indexOf(text) }, source: 'entry/src/main/js/MainAbility/pages/index/index.js?entry', original: { line, column: 4 } });
+  }
+  writeFileSync(`${file}.map`, JSON.stringify(toEncodedMap(map)));
+  const session = new Session(app, { device: findDevice('fit3'), dataDir: tempDir(t) });
+  t.after(async () => { await session.stop(); app.dispose(); });
+  const logs = [];
+  session.on('log', (l) => logs.push(l.text));
+  await sleep(700);
+  assert.ok(logs.some((l) => /TypeError/.test(l) && l.includes('(pages/index/index.js:5)')), logs.join('\n'));
+});
+
+test('migawki .bc działają na życzenie i wtedy, gdy paczka nie ma .js', async (t) => {
+  for (const snapshot of [true, false]) {
+    const { session } = await launch(t, path.join(ROOT, 'tests/fixtures/snapshot'), { snapshot });
+    await session.tapOn('snapshot');
+    await session.find('tapped');
+  }
+});
+
+test('obrazek PNG z projektu jest rysowany', async (t) => {
+  const dir = project(tempDir(t), { css: `${PAGE} .i { width: 20px; height: 20px }`, hml: '<div class="page"><image class="i" src="/common/a.png"></image></div>' });
+  mkdirSync(path.join(dir, 'entry/src/main/js/MainAbility/common'));
+  writeFileSync(path.join(dir, 'entry/src/main/js/MainAbility/common/a.png'), encodePng(Buffer.alloc(20 * 20 * 4, Buffer.from([10, 200, 30, 255])), 20, 20));
+  const { session } = await launch(t, dir);
+  await session.settle();
+  assert.deepEqual([...session.pixels.subarray((10 * 408 + 10) * 4, (10 * 408 + 10) * 4 + 3)], [10, 200, 30]);
 });

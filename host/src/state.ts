@@ -1,4 +1,6 @@
 /** Stan symulowanego zegarka, zmieniany z GUI, CLI i scenariuszy. */
+export interface BleDevice { addrType: 'public' | 'random'; addr: string; rssi: number; txpower: string; data: string }
+
 export interface WatchState {
   battery: number;
   charging: boolean;
@@ -21,6 +23,8 @@ export interface WatchState {
   orientation: { alpha: number; beta: number; gamma: number };
   location: { latitude: number; longitude: number; altitude: number; accuracy: number };
   locationEnabled: boolean;
+  /** Urządzenia, które znajduje skanowanie Bluetooth LE. */
+  bleDevices: BleDevice[];
 }
 
 export const defaultState = (): WatchState => ({
@@ -28,8 +32,10 @@ export const defaultState = (): WatchState => ({
   network: 'bluetooth', fetchGapMs: 0, fetchDelayMs: 0, phone: true,
   heartRate: 72, steps: 4200, onBody: true, compass: 0, barometer: 101325, light: 300, proximity: 5,
   accelerometer: { x: 0, y: 0, z: 9.81 }, gyroscope: { x: 0, y: 0, z: 0 }, orientation: { alpha: 0, beta: 0, gamma: 0 },
-  location: { latitude: 52.2297, longitude: 21.0122, altitude: 113, accuracy: 10 }, locationEnabled: true,
+  location: { latitude: 52.2297, longitude: 21.0122, altitude: 113, accuracy: 10 }, locationEnabled: true, bleDevices: [],
 });
+
+const BLE_DEVICE: BleDevice = { addrType: 'public', addr: '00:00:00:00:00:00', rssi: -60, txpower: '0', data: '' };
 
 /** Łączy zmianę ze stanem, pilnując nazw i typów, bo dane mogą pochodzić z sieci albo pliku. */
 export function patchState<T extends object>(state: T, patch: unknown, prefix = ''): T {
@@ -38,7 +44,10 @@ export function patchState<T extends object>(state: T, patch: unknown, prefix = 
   for (const [key, value] of Object.entries(patch)) {
     if (!Object.hasOwn(state, key)) throw new Error(`Unknown state field "${prefix}${key}"`);
     const old = out[key];
-    if (typeof old === 'object' && old !== null) out[key] = patchState(old, value, `${prefix}${key}.`);
+    if (Array.isArray(old)) {
+      if (!Array.isArray(value)) throw new Error(`Field "${prefix}${key}" must be an array`);
+      out[key] = value.map((v, i) => patchState(BLE_DEVICE, v, `${prefix}${key}[${i}].`));
+    } else if (typeof old === 'object' && old !== null) out[key] = patchState(old, value, `${prefix}${key}.`);
     else if (typeof old !== typeof value || (typeof value === 'number' && !Number.isFinite(value))) {
       throw new Error(`Field "${prefix}${key}" must be a ${typeof old}`);
     } else out[key] = value;

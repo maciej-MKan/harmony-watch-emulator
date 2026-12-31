@@ -1,0 +1,10 @@
+@import '../../common/base.css';
+.a { width: 100px; height: 50%; margin: 1px 2px 3px; padding: 4px; color: red; background-color: #ABC; border-width: 2px; border-color: #112233; }
+.a:active { color: #00ff00; opacity: 0.4; }
+#b { left: -5px; flex-direction: column; justify-content: space-between; background-image: url("/common/a.png"); }
+.c, .d { font-size: 24px; font-family: HYQiHei-65S; text-align: center; letter-spacing: 1.5px; }
+.e { animation-name: spin; animation-duration: 500ms; animation-delay: 0ms; animation-iteration-count: infinite; animation-fill-mode: forwards; animation-timing-function: ease-in; }
+.f { transform: rotate(45deg); }
+.g { display: none; border-radius: 12px; border-top-width: 3px; }
+@keyframes spin { from { transform: translateX(10px); background-color: #ff0000; } 50% { opacity: 0.3; } to { transform: rotate(360deg); } }
+@media screen and (min-width: 400px) { .a { width: 200px; } }

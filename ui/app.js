@@ -1,7 +1,7 @@
 const PL = navigator.language.startsWith('pl');
 const T = {
   open: ['Open app', 'Otwórz aplikację'], restart: ['Restart', 'Uruchom ponownie'], stop: ['Stop', 'Zatrzymaj'], device: ['Watch', 'Zegarek'],
-  language: ['Language', 'Język'], back: ['Back', 'Wstecz'], home: ['Hide', 'Ukryj'], showApp: ['Show', 'Pokaż'], shot: ['Screenshot', 'Zrzut ekranu'],
+  language: ['Language', 'Język'], back: ['Back', 'Wstecz'], home: ['Hide', 'Ukryj'], showApp: ['Show', 'Pokaż'], shot: ['Screenshot', 'Zrzut ekranu'], record: ['Record', 'Nagraj'], recordStop: ['Stop recording', 'Zakończ nagranie'],
   hint: ['Drag to swipe. The mouse wheel turns the crown.', 'Przeciągnij, aby przesunąć. Kółko myszy obraca koronkę.'],
   console: ['Console', 'Konsola'], state: ['Sensors', 'Czujniki'], inspect: ['Inspector', 'Inspektor'], phone: ['Phone', 'Telefon'],
   filter: ['Filter', 'Filtruj'], engineLog: ['Engine log', 'Dziennik silnika'], clear: ['Clear', 'Wyczyść'], eval: ['Run JavaScript in the app', 'Wykonaj JavaScript w aplikacji'],
@@ -13,7 +13,7 @@ const T = {
   power: ['Power and screen', 'Zasilanie i ekran'], battery: ['Battery, %', 'Bateria, %'], charging: ['Charging', 'Ładowanie'], brightness: ['Brightness', 'Jasność'],
   body: ['Body and motion', 'Ciało i ruch'], heartRate: ['Heart rate', 'Tętno'], steps: ['Steps', 'Kroki'], onBody: ['Worn on wrist', 'Na nadgarstku'], accelerometer: ['Accelerometer', 'Akcelerometr'], gyroscope: ['Gyroscope', 'Żyroskop'], orientation: ['Orientation', 'Orientacja'],
   world: ['Surroundings', 'Otoczenie'], compass: ['Compass, °', 'Kompas, °'], barometer: ['Pressure, Pa', 'Ciśnienie, Pa'], light: ['Light, lx', 'Światło, lx'], proximity: ['Proximity, cm', 'Zbliżenie, cm'], locationEnabled: ['Location on', 'Lokalizacja włączona'], latitude: ['Latitude', 'Szerokość'], longitude: ['Longitude', 'Długość'], altitude: ['Altitude, m', 'Wysokość, m'], accuracy: ['Accuracy, m', 'Dokładność, m'],
-  net: ['Connections', 'Połączenia'], network: ['Network', 'Sieć'], phoneOn: ['Phone connected', 'Telefon połączony'], fetchDelayMs: ['Extra delay, ms', 'Opóźnienie, ms'], fetchGapMs: ['Required gap, ms', 'Wymagana przerwa, ms'],
+  net: ['Connections', 'Połączenia'], network: ['Network', 'Sieć'], phoneOn: ['Phone connected', 'Telefon połączony'], fetchDelayMs: ['Extra delay, ms', 'Opóźnienie, ms'], fetchGapMs: ['Required gap, ms', 'Wymagana przerwa, ms'], bleDevices: ['Bluetooth devices, JSON', 'Urządzenia Bluetooth, JSON'],
 };
 const t = (k) => T[k][PL ? 1 : 0];
 const $ = (id) => document.getElementById(id);
@@ -25,7 +25,7 @@ $('crown').ariaLabel = PL ? 'Koronka' : 'Crown';
 const token = new URLSearchParams(location.search).get('token') ?? '';
 const desktop = window.hwemuDesktop;
 const screen = $('screen'), ctx = screen.getContext('2d');
-let setup = null, hidden = false, tab = 'console';
+let setup = null, hidden = false, tab = 'console', recorder = null;
 
 const ws = new WebSocket(`ws://${location.host}/?token=${encodeURIComponent(token)}`);
 ws.binaryType = 'arraybuffer';
@@ -75,7 +75,8 @@ function applyStatus(s) {
   const running = s.kind === 'running';
   if (s.kind !== 'running') ctx.clearRect(0, 0, screen.width, screen.height);
   cover({ idle: t('empty'), loading: `${t('loading')} ${s.message}`, ended: t('ended'), error: s.message }[s.kind] ?? '');
-  for (const id of ['back', 'home', 'shot', 'stop']) $(id).disabled = !running;
+  for (const id of ['back', 'home', 'shot', 'stop', 'record']) $(id).disabled = !running;
+  if (!running) recorder?.stop();
   $('restart').disabled = !setup?.app;
   $('tree').replaceChildren();
   if (running && tab === 'inspect') setTimeout(() => send({ t: 'inspect' }), 400);
@@ -83,6 +84,26 @@ function applyStatus(s) {
 function cover(text) { $('cover-text').textContent = text; $('cover').classList.toggle('on', !!text); }
 
 // --- Dotyk, koronka, klawisze ---
+$('record').onclick = () => {
+  if (recorder) { recorder.stop(); return; }
+  // Strumień canvas daje klatkę tylko przy zmianie obrazu, więc nieruchomy ekran niczego nie kosztuje.
+  const chunks = [], r = new MediaRecorder(screen.captureStream(60), { videoBitsPerSecond: 6e6 });
+  recorder = r;
+  r.ondataavailable = (e) => chunks.push(e.data);
+  r.onstop = () => {
+    recorder = null;
+    $('record').textContent = t('record');
+    save(new Blob(chunks, { type: r.mimeType }), `${setup.app.bundleName}.webm`);
+  };
+  r.start();
+  ctx.putImageData(ctx.getImageData(0, 0, screen.width, screen.height), 0, 0); // pierwsza klatka
+  $('record').textContent = t('recordStop');
+};
+function save(blob, name) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 let down = false;
 const point = (e) => { const r = screen.getBoundingClientRect(); return { x: ((e.clientX - r.left) * screen.width) / r.width, y: ((e.clientY - r.top) * screen.height) / r.height }; };
 const inside = ({ x, y }) => ({ x: Math.min(screen.width - 1, Math.max(0, x)), y: Math.min(screen.height - 1, Math.max(0, y)) });
@@ -107,9 +128,7 @@ function toggle() {
 }
 $('shot').onclick = async () => {
   const r = await fetch(`screenshot.png?token=${encodeURIComponent(token)}`);
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: `${setup.app.bundleName}.png` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  save(await r.blob(), `${setup.app.bundleName}.png`);
 };
 $('restart').onclick = () => send({ t: 'restart' });
 $('stop').onclick = () => send({ t: 'stop' });
@@ -187,7 +206,7 @@ const LAYOUT = [
     ...['x', 'y', 'z'].map((a) => num(`gyroscope.${a}`, -10, 10, 0.01)), ...['alpha', 'beta', 'gamma'].map((a) => num(`orientation.${a}`, -180, 360, 1))],
   ['world', num('compass', 0, 359), num('barometer', 30000, 110000, 10), num('light', 0, 2000), num('proximity', 0, 5), { key: 'locationEnabled' },
     num('location.latitude', -90, 90, 0.0001), num('location.longitude', -180, 180, 0.0001), num('location.altitude', -400, 9000), num('location.accuracy', 1, 500)],
-  ['net', { key: 'network', options: ['none', 'bluetooth', 'wifi', '4g'] }, { key: 'phone', label: 'phoneOn' }, num('fetchDelayMs', 0, 5000, 50), num('fetchGapMs', 0, 3000, 50)],
+  ['net', { key: 'network', options: ['none', 'bluetooth', 'wifi', '4g'] }, { key: 'phone', label: 'phoneOn' }, num('fetchDelayMs', 0, 5000, 50), num('fetchGapMs', 0, 3000, 50), { key: 'bleDevices', json: true }],
 ];
 const inputs = new Map();
 for (const [title, ...items] of LAYOUT) {
@@ -200,7 +219,12 @@ for (const [title, ...items] of LAYOUT) {
     name.textContent = c.label ? t(c.label) : axis ? (T[axis] ? t(axis) : `${t(group)} ${axis}`) : t(group);
     row.append(name);
     const change = (v) => { if (typeof v !== 'number' || Number.isFinite(v)) send({ t: 'state', patch: axis ? { [group]: { [axis]: v } } : { [group]: v } }); };
-    if (c.options) {
+    if (c.json) {
+      const e = Object.assign(document.createElement('input'), { spellcheck: false, placeholder: '[{"addr":"AA:BB:CC:DD:EE:FF","rssi":-60}]' });
+      e.onchange = () => { try { send({ t: 'state', patch: { [c.key]: JSON.parse(e.value || '[]') } }); } catch (error) { notice(error.message); } };
+      row.append(e);
+      inputs.set(c.key, (v) => { if (e !== document.activeElement) e.value = v.length ? JSON.stringify(v) : ''; });
+    } else if (c.options) {
       const s = document.createElement('select');
       s.append(...c.options.map((o) => new Option(o)));
       s.onchange = () => change(s.value);

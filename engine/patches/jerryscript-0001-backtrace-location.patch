@@ -1,10 +1,107 @@
-Stos błędu z nazwą pliku i numerem wiersza; fork podaje tylko nazwę funkcji.
+Stos błędu z nazwą pliku, wierszem i na życzenie kolumną; fork podaje tylko nazwę funkcji.
 
+diff --git a/jerry-core/parser/js/js-parser-expr.c b/jerry-core/parser/js/js-parser-expr.c
+index 108bf90..df4b24a 100644
+--- a/jerry-core/parser/js/js-parser-expr.c
++++ b/jerry-core/parser/js/js-parser-expr.c
+@@ -2923,7 +2923,7 @@ parser_pattern_process_assignment (parser_context_t *context_p, /**< context */
+     return;
+   }
+ 
+-  parser_line_counter_t ident_line_counter = context_p->token.line;
++  parser_line_counter_t ident_line_counter = PARSER_TOKEN_LINE (context_p);
+ 
+   if (flags & PARSER_PATTERN_BINDING)
+   {
+diff --git a/jerry-core/parser/js/js-parser-internal.h b/jerry-core/parser/js/js-parser-internal.h
+index 8708573..7532423 100644
+--- a/jerry-core/parser/js/js-parser-internal.h
++++ b/jerry-core/parser/js/js-parser-internal.h
+@@ -843,6 +843,16 @@ void parser_append_breakpoint_info (parser_context_t *context_p, jerry_debugger_
+ #if ENABLED (JERRY_LINE_INFO)
+ 
+ void parser_emit_line_info (parser_context_t *context_p, uint32_t line, bool flush_cbc);
++#ifdef HWEMU
++/* When set, line info also carries the column: line in the low 12 bits, column above. */
++extern int hwemu_track_columns;
++#define PARSER_TOKEN_LINE(context_p) \
++  (hwemu_track_columns ? (((context_p)->token.line & 0xfff) \
++                          | (((context_p)->token.column < 0xfffff ? (context_p)->token.column : 0xfffff) << 12)) \
++                       : (context_p)->token.line)
++#else /* !HWEMU */
++#define PARSER_TOKEN_LINE(context_p) ((context_p)->token.line)
++#endif /* HWEMU */
+ 
+ #endif /* ENABLED (JERRY_LINE_INFO) */
+ 
+diff --git a/jerry-core/parser/js/js-parser-statm.c b/jerry-core/parser/js/js-parser-statm.c
+index 4e781d1..59e6256 100644
+--- a/jerry-core/parser/js/js-parser-statm.c
++++ b/jerry-core/parser/js/js-parser-statm.c
+@@ -518,7 +518,7 @@ parser_parse_var_statement (parser_context_t *context_p) /**< context */
+                     && context_p->token.lit_location.type == LEXER_IDENT_LITERAL);
+ 
+ #if ENABLED (JERRY_DEBUGGER) || ENABLED (JERRY_LINE_INFO)
+-      parser_line_counter_t ident_line_counter = context_p->token.line;
++      parser_line_counter_t ident_line_counter = PARSER_TOKEN_LINE (context_p);
+ #endif /* ENABLED (JERRY_DEBUGGER) || ENABLED (JERRY_LINE_INFO) */
+ 
+ #if ENABLED (JERRY_ES2015_MODULE_SYSTEM)
+@@ -1779,9 +1779,9 @@ parser_parse_switch_statement_start (parser_context_t *context_p) /**< context *
+     switch_case_was_found = true;
+ 
+ #if ENABLED (JERRY_LINE_INFO)
+-    if (context_p->token.line != context_p->last_line_info_line)
++    if (PARSER_TOKEN_LINE (context_p) != context_p->last_line_info_line)
+     {
+-      parser_emit_line_info (context_p, context_p->token.line, true);
++      parser_emit_line_info (context_p, PARSER_TOKEN_LINE (context_p), true);
+     }
+ #endif /* ENABLED (JERRY_LINE_INFO) */
+ 
+@@ -2683,7 +2683,7 @@ parser_parse_statements (parser_context_t *context_p) /**< context */
+       }
+ #endif /* ENABLED (JERRY_DEBUGGER) */
+ #if ENABLED (JERRY_LINE_INFO)
+-      parser_emit_line_info (context_p, context_p->token.line, false);
++      parser_emit_line_info (context_p, PARSER_TOKEN_LINE (context_p), false);
+ #endif /* ENABLED (JERRY_LINE_INFO) */
+ 
+       lexer_construct_literal_object (context_p, &lit_location, LEXER_STRING_LITERAL);
+@@ -2770,7 +2770,7 @@ parser_parse_statements (parser_context_t *context_p) /**< context */
+ #endif /* ENABLED (JERRY_DEBUGGER) */
+ 
+ #if ENABLED (JERRY_LINE_INFO)
+-    if (context_p->token.line != context_p->last_line_info_line
++    if (PARSER_TOKEN_LINE (context_p) != context_p->last_line_info_line
+         && context_p->token.type != LEXER_SEMICOLON
+         && context_p->token.type != LEXER_LEFT_BRACE
+         && context_p->token.type != LEXER_RIGHT_BRACE
+@@ -2781,7 +2781,7 @@ parser_parse_statements (parser_context_t *context_p) /**< context */
+         && context_p->token.type != LEXER_KEYW_CASE
+         && context_p->token.type != LEXER_KEYW_DEFAULT)
+     {
+-      parser_emit_line_info (context_p, context_p->token.line, true);
++      parser_emit_line_info (context_p, PARSER_TOKEN_LINE (context_p), true);
+     }
+ #endif /* ENABLED (JERRY_LINE_INFO) */
+ 
 diff --git a/jerry-core/vm/vm-utils.c b/jerry-core/vm/vm-utils.c
-index d6cc482..2b9f9aa 100644
+index d6cc482..16932bc 100644
 --- a/jerry-core/vm/vm-utils.c
 +++ b/jerry-core/vm/vm-utils.c
-@@ -120,6 +120,19 @@ vm_get_backtrace (uint32_t max_depth) /**< maximum backtrace depth, 0 = unlimite
+@@ -90,6 +90,10 @@ vm_get_function_name_string (vm_frame_ctx_t *context_p)
+ }
+ #endif
+ 
++#ifdef HWEMU
++int hwemu_track_columns = 0;
++#endif
++
+ /**
+  * Get backtrace. The backtrace is an array of strings where
+  * each string contains the position of the corresponding frame.
+@@ -120,6 +124,27 @@ vm_get_backtrace (uint32_t max_depth) /**< maximum backtrace depth, 0 = unlimite
  #if defined(JERRY_FUNCTION_BACKTRACE) && !defined(__APPLE__)
      ecma_string_t* func_name = vm_get_function_name_string (context_p);
      func_name = ecma_concat_ecma_strings (func_name, str_p);
@@ -14,9 +111,17 @@ index d6cc482..2b9f9aa 100644
 +      ecma_stringbuilder_t where = ecma_stringbuilder_create_from (func_name);
 +      ecma_stringbuilder_append (&where, ecma_get_string_from_value (context_p->resource_name));
 +      ecma_stringbuilder_append_byte (&where, LIT_CHAR_COLON);
-+      ecma_string_t *line_p = ecma_new_ecma_string_from_uint32 (context_p->current_line);
++      uint32_t line = hwemu_track_columns ? context_p->current_line & 0xfff : context_p->current_line;
++      ecma_string_t *line_p = ecma_new_ecma_string_from_uint32 (line);
 +      ecma_stringbuilder_append (&where, line_p);
 +      ecma_deref_ecma_string (line_p);
++      if (hwemu_track_columns)
++      {
++        ecma_string_t *column_p = ecma_new_ecma_string_from_uint32 (context_p->current_line >> 12);
++        ecma_stringbuilder_append_byte (&where, LIT_CHAR_COLON);
++        ecma_stringbuilder_append (&where, column_p);
++        ecma_deref_ecma_string (column_p);
++      }
 +      ecma_deref_ecma_string (func_name);
 +      func_name = ecma_stringbuilder_finalize (&where);
 +    }

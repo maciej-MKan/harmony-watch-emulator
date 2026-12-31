@@ -1,0 +1,12 @@
+<div class="page wide" onclick="tapPage" onswipe="swiped">
+  <!-- komentarz -->
+  <text id="title" class="title" style="color: {{color}}; font-size: 30px;">Hello {{ name }}!</text>
+  <text>{{ count + 1 }}</text>
+  <text>{{ ok ? 'yes' : "no" }} / {{ user.first }} {{ list[1].name }}</text>
+  <text>plain text</text>
+  <input type="button" value="{{ label }}" @click="add(2, name)" @longpress="hold"/>
+  <image src="/common/a.png" style="width: 40px; height: 50%;"></image>
+  <slider min="0" max="{{ max }}" value="{{ count }}" onchange="moved"></slider>
+  <progress type="arc" percent="45"/>
+  <text grab:touchstart="grabbed" on:touchend="ended">x</text>
+</div>

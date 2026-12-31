@@ -12,6 +12,7 @@ struct AppConfig {
     std::string appPath, bundleName, page, dataRoot, prelude;
     int compatibleApi = 6, targetApi = 6;
     bool snapshot = false;
+    bool columns = false; // miejsca błędów z numerem kolumny, dla kodu z mapami źródeł
 };
 AppConfig &Config();
 

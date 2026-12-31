@@ -1,0 +1,12 @@
+<div>
+  <text if="{{ n > 3 }}">big</text>
+  <text elif="{{ n == 2 }}">two</text>
+  <text else>other</text>
+  <text show="{{ visible }}">shown</text>
+  <list>
+    <list-item for="{{ items }}" tid="id" class="row"><text onclick="pick($item, $idx)">{{ $idx }}: {{ $item.name }}</text></list-item>
+  </list>
+  <div for="{{ value in items }}"><text>{{ value.name }}</text></div>
+  <div for="{{ (i, value) in items }}"><text>{{ i }}-{{ value.name }}</text><text if="{{ i == 1 }}">second</text></div>
+  <swiper index="0" loop="false" vertical="true"><stack><text>a</text></stack></swiper>
+</div>

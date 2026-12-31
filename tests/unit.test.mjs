@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { createCipheriv, generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { zipSync } from 'fflate';
 import { CompileError, openPackage, readBin, writeBin } from '../dist/index.js';
 import { compileHml } from '../dist/compiler/hml.js';
+import { cipher } from '../dist/services/cipher.js';
 import { AppFiles, KeyValueStore } from '../dist/services/storage.js';
 import { defaultState, patchState } from '../dist/state.js';
 import { FrameReader } from '../dist/engine.js';
+import { evaluate, FIXTURE, pages } from '../scripts/conformance.mjs';
 import { project, SHOWCASE, tempDir } from './helpers.mjs';
 
 const text = (s) => new TextEncoder().encode(s);
@@ -120,4 +123,43 @@ test('ramki protokołu składają się z dowolnie pociętych fragmentów', () =>
   const all = Buffer.concat([frame(1, 'abc'), frame(2, ''), frame(1, 'defgh')]);
   for (let i = 0; i < all.length; i += 3) reader.push(all.subarray(i, i + 3));
   assert.deepEqual(got, [[1, 'abc'], [2, ''], [1, 'defgh']]);
+});
+
+test('Less i Sass: zmienne, zagnieżdżanie, import i miejsca ostrzeżeń', async (t) => {
+  for (const [ext, vars, page] of [
+    ['less', '@c: #123456;', "@import '../../common/vars.less';\n.a {\n  color: @c;\n  width: (10px + 5);\n  &:active { color: red }\n  border: 1px;\n}"],
+    ['scss', '$c: #123456;', "@import '../../common/vars';\n.a {\n  color: $c;\n  width: 10px + 5;\n  &:active { color: red }\n  border: 1px;\n}"],
+  ]) {
+    const dir = project(tempDir(t), { hml: '<div class="a"></div>', files: { [`common/vars.${ext}`]: vars, [`pages/index/index.${ext}`]: page } });
+    const app = await openPackage(dir);
+    t.after(app.dispose);
+    const out = readFileSync(path.join(app.appPath, 'pages/index/index.js'), 'utf8').replace(/\s+/g, '');
+    assert.ok(out.includes('"color":1193046,"width":15,'), out);
+    assert.ok(out.includes('"color:active":16711680'));
+    assert.deepEqual(app.diagnostics.map((d) => [d.file, d.line]), [[`pages/index/index.${ext}`, 6]]);
+  }
+  const broken = await openPackage(project(tempDir(t), { hml: '<div></div>', files: { 'pages/index/index.scss': '.a {\n  color: $brak;\n}' } })).catch((e) => e);
+  assert.deepEqual(broken.diagnostics.map((d) => [d.file, d.line]), [['pages/index/index.scss', 2]]);
+  const plugin = await openPackage(project(tempDir(t), { hml: '<div></div>', files: { 'pages/index/index.less': '@plugin "./evil";\n.a { width: 1px }', 'pages/index/evil.js': 'throw new Error("wykonano")' } })).catch((e) => e);
+  assert.ok(plugin instanceof CompileError && !/wykonano/.test(plugin.message), String(plugin.message));
+});
+
+test('szyfrowanie: AES i RSA zgodne z node:crypto', () => {
+  const key = Buffer.from('0123456789abcdef').toString('base64');
+  const sealed = cipher('aes', { action: 'encrypt', text: 'zażółć', key }).text;
+  const reference = createCipheriv('aes-128-cbc', '0123456789abcdef', '0123456789abcdef');
+  assert.equal(sealed, Buffer.concat([reference.update('zażółć', 'utf8'), reference.final()]).toString('base64'));
+  assert.equal(cipher('aes', { action: 'decrypt', text: sealed, key }).text, 'zażółć');
+  const pair = generateKeyPairSync('rsa', { modulusLength: 1024, publicKeyEncoding: { type: 'spki', format: 'der' }, privateKeyEncoding: { type: 'pkcs8', format: 'der' } });
+  const rsa = cipher('rsa', { action: 'encrypt', text: 'x'.repeat(62), key: pair.publicKey.toString('base64') }).text;
+  assert.equal(cipher('rsa', { action: 'decrypt', text: rsa, key: pair.privateKey.toString('base64') }).text, 'x'.repeat(62));
+  assert.throws(() => cipher('rsa', { action: 'encrypt', text: 'x'.repeat(63), key: pair.publicKey.toString('base64') }), (e) => e.code === 200);
+  assert.throws(() => cipher('aes', { action: 'x', text: 'a', key }), (e) => e.code === 202);
+});
+
+test('kompilator daje to samo co oficjalny ace-loader', async (t) => {
+  const app = await openPackage(FIXTURE);
+  t.after(app.dispose);
+  const expected = JSON.parse(readFileSync(path.join(FIXTURE, 'expected.json'), 'utf8'));
+  for (const page of pages()) assert.deepEqual(evaluate(path.join(app.appPath, `${page}.js`)), expected[page], page);
 });

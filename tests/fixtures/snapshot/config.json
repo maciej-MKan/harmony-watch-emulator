@@ -1,0 +1,32 @@
+{
+  "app": {
+    "bundleName": "test.app",
+    "version": {
+      "code": 1,
+      "name": "1.0"
+    },
+    "apiVersion": {
+      "compatible": 6,
+      "target": 6
+    }
+  },
+  "module": {
+    "deviceType": [
+      "liteWearable"
+    ],
+    "abilities": [
+      {
+        "srcPath": "MainAbility",
+        "label": "Test"
+      }
+    ],
+    "js": [
+      {
+        "name": ".MainAbility",
+        "pages": [
+          "pages/index/index"
+        ]
+      }
+    ]
+  }
+}
