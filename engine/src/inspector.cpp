@@ -1,4 +1,5 @@
 // Zrzut drzewa widoków: podstawa inspektora w GUI i selektorów w testach.
+#include "hwemu_text.h"
 #include "app.h"
 #include "cJSON.h"
 #include "components/root_view.h"
@@ -63,7 +64,7 @@ cJSON *Dump(UIView *view)
         cJSON_AddNumberToObject(node, "value", static_cast<UIAbstractProgress *>(view)->GetValue());
     }
     if (text != nullptr) {
-        cJSON_AddStringToObject(node, "text", text);
+        cJSON_AddStringToObject(node, "text", hwemu::UnshapeText(text).c_str());
     }
     if (view->IsViewGroup()) {
         cJSON *children = cJSON_AddArrayToObject(node, "children");

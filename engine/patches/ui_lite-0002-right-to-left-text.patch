@@ -1,0 +1,62 @@
+diff --git a/frameworks/common/text.cpp b/frameworks/common/text.cpp
+index b0dc146..651fff0 100644
+--- a/frameworks/common/text.cpp
++++ b/frameworks/common/text.cpp
+@@ -14,6 +14,7 @@
+  */
+ 
+ #include "common/text.h"
++#include "hwemu_text.h"
+ #include "common/typed_text.h"
+ #include "draw/draw_label.h"
+ #include "font/ui_font.h"
+@@ -97,6 +98,8 @@ void Text::SetText(const char* text)
+     if (text == nullptr) {
+         return;
+     }
++    std::string shaped = hwemu::ShapeText(text); // ui_lite-0002
++    text = shaped.c_str();
+     uint32_t textLen = static_cast<uint32_t>(strlen(text));
+     if (textLen > MAX_TEXT_LENGTH) {
+         textLen = MAX_TEXT_LENGTH;
+diff --git a/frameworks/draw/draw_label.cpp b/frameworks/draw/draw_label.cpp
+index 20d7976..6153977 100644
+--- a/frameworks/draw/draw_label.cpp
++++ b/frameworks/draw/draw_label.cpp
+@@ -14,6 +14,7 @@
+  */
+ 
+ #include "draw/draw_label.h"
++#include "hwemu_text.h"
+ #include "common/typed_text.h"
+ #include "draw/draw_utils.h"
+ #include "engines/gfx/gfx_engine_manager.h"
+@@ -41,8 +42,18 @@ uint16_t DrawLabel::DrawTextOneLine(BufferInfo& gfxDstBuffer, const LabelLineInf
+     uint8_t maxLetterSize = GetLineMaxLetterSize(labelLine.text, labelLine.lineLength, labelLine.fontId,
+                                                  labelLine.fontSize, letterIndex, labelLine.spannableString);
+     GlyphNode glyphNode;
++    // ui_lite-0002: wiersz z pismem od prawej do lewej rysujemy w kolejności wizualnej.
++    std::vector<hwemu::VisualLetter> visual = hwemu::VisualOrder(labelLine.text, labelLine.lineLength);
++    const uint16_t firstIndex = letterIndex;
++    uint16_t drawn = 0;
+     while (i < labelLine.lineLength) {
+         uint32_t letter = TypedText::GetUTF8Next(labelLine.text, i, i);
++        letterIndex = firstIndex + drawn;
++        if (drawn < visual.size()) {
++            letter = visual[drawn].letter;
++            letterIndex = firstIndex + visual[drawn].index;
++        }
++        drawn++;
+         uint16_t fontId = labelLine.fontId;
+         uint8_t fontSize = labelLine.fontSize;
+ #if defined(ENABLE_TEXT_STYLE) && ENABLE_TEXT_STYLE
+@@ -113,8 +124,8 @@ uint16_t DrawLabel::DrawTextOneLine(BufferInfo& gfxDstBuffer, const LabelLineInf
+         } else {
+             labelLine.pos.x += (glyphNode.advance + labelLine.style.letterSpace_);
+         }
+-        letterIndex++;
+     }
++    letterIndex = firstIndex + drawn;
+     return retOffsetY;
+ }
+ 

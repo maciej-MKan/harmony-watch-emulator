@@ -87,7 +87,7 @@ target_include_directories(cjson PUBLIC ${TP}/cJSON)
 
 set(ICU ${TP}/icu/icu4c/source/common)
 set(ICU_SRC)
-foreach(f cmemory cstring ubidi ubidi_props ubidiln ubidiwrt uchar udataswp uinvchar ustring utf_impl ucptrie utrie2)
+foreach(f cmemory cstring ubidi ubidi_props ubidiln ubidiwrt uchar udataswp uinvchar ustring utf_impl ucptrie utrie2 ushape)
   list(APPEND ICU_SRC ${ICU}/${f}.cpp)
 endforeach()
 add_library(icu_min STATIC ${ICU_SRC})
@@ -106,29 +106,31 @@ target_compile_options(i18n PRIVATE -w)
 set(UI ${TP}/ui_lite)
 set(GU ${TP}/graphic_utils_lite)
 file(GLOB_RECURSE GRAPHIC_SRC ${UI}/frameworks/*.cpp ${GU}/frameworks/*.cpp)
-list(FILTER GRAPHIC_SRC EXCLUDE REGEX "/hals/|/window/|/hi3516/|/dock/ohos/|ui_surface_view|ui_screenshot|ui_video|ui_dump_dom|/svg/|canvas_svg|gif|/test/|view_transition|offset_path|path_animator|transition_animator|linear_gradient_builder|ui_font_manager")
-add_library(graphic STATIC ${GRAPHIC_SRC})
+list(FILTER GRAPHIC_SRC EXCLUDE REGEX "/hals/|/window/|/hi3516/|/dock/ohos/|ui_surface_view|ui_screenshot|ui_video|ui_dump_dom|gif|/test/|view_transition|offset_path|path_animator|transition_animator|linear_gradient_builder|ui_font_manager")
+add_library(graphic STATIC ${GRAPHIC_SRC} src/text_shaping.cpp)
 target_include_directories(graphic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/shim ${UI}/interfaces/kits ${UI}/interfaces/innerkits
   ${UI}/frameworks ${GU}/interfaces/kits ${GU}/interfaces/innerkits ${GU}/frameworks PRIVATE ${EP}/include ${EP}/include/freetype2
   ${CMAKE_BINARY_DIR}/freetype_ep-prefix/src/freetype_ep/include)
 target_compile_definitions(graphic PUBLIC HWEMU=1 ENABLE_WINDOW=0 ENABLE_FRAME_BUFFER=0 ENABLE_ARM_NEON=0
   ENABLE_GFX_ENGINES=0 ENABLE_JPEG=1 ENABLE_PNG=1 ENABLE_GIF=0 ENABLE_HARDWARE_ACCELERATION=0
   ENABLE_SHAPING=0 ENABLE_ICU=1 ENABLE_VECTOR_FONT=1 ENABLE_BITMAP_FONT=0 ENABLE_MULTI_FONT=1 ENABLE_STATIC_FONT=0
-  ENABLE_SPANNABLE_STRING=1 ENABLE_ROTATE_INPUT=1 ENABLE_VIBRATOR=1 ENABLE_FOCUS_MANAGER=1 ENABLE_CANVAS_EXTEND=0
-  DEFAULT_ANIMATION=1 DEFAULT_VECTOR_FONT_FILENAME="HarmonyOS_Sans_Regular.ttf" FEATURE_COMPONENT_TEXT_SPANNABLE=1 FEATURE_COMPONENT_SVG=0
+  ENABLE_SPANNABLE_STRING=1 ENABLE_ROTATE_INPUT=1 ENABLE_VIBRATOR=1 ENABLE_FOCUS_MANAGER=1 ENABLE_CANVAS_EXTEND=1
+  DEFAULT_ANIMATION=1 DEFAULT_VECTOR_FONT_FILENAME="HarmonyOS_Sans_Regular.ttf" FEATURE_COMPONENT_TEXT_SPANNABLE=1 FEATURE_COMPONENT_SVG=1
   GRAPHIC_ENABLE_LINECAP_FLAG=1 GRAPHIC_ENABLE_LINEJOIN_FLAG=1 GRAPHIC_ENABLE_ELLIPSE_FLAG=1
   GRAPHIC_ENABLE_BEZIER_ARC_FLAG=1 GRAPHIC_ENABLE_ARC_FLAG=1 GRAPHIC_ENABLE_ROUNDEDRECT_FLAG=1
   GRAPHIC_ENABLE_DASH_GENERATE_FLAG=1 GRAPHIC_ENABLE_BLUR_EFFECT_FLAG=1 GRAPHIC_ENABLE_SHADOW_EFFECT_FLAG=1
   GRAPHIC_ENABLE_GRADIENT_FILL_FLAG=1 GRAPHIC_ENABLE_PATTERN_FILL_FLAG=1 GRAPHIC_ENABLE_DRAW_IMAGE_FLAG=1
   GRAPHIC_ENABLE_DRAW_TEXT_FLAG=1 GRAPHIC_ENABLE_FLEX_LAYOUT_ENHANCEMENT=0 GRAPHIC_ENABLE_COMPONENT_GRADIENT_FLAG=0)
 target_compile_options(graphic PRIVATE -w)
+# svg_animation.cpp liczy na isfinite w globalnej przestrzeni nazw.
+set_source_files_properties(${UI}/frameworks/svg/svg_animation.cpp PROPERTIES COMPILE_OPTIONS "-includemath.h")
 target_link_libraries(graphic PUBLIC securec cjson icu_min)
 add_dependencies(graphic png_ep jpeg_ep freetype_ep)
 
 # --- ACE Lite: framework JS UI ---
 set(ACE ${TP}/ace_engine_lite/frameworks)
 file(GLOB_RECURSE ACE_SRC ${ACE}/src/core/*.cpp ${ACE}/common/*.cpp ${ACE}/native_engine/*.cpp ${ACE}/module_manager/*.cpp)
-list(FILTER ACE_SRC EXCLUDE REGEX "/test/|ace_ability|message_queue_utils|svg_|component_svg|sample_module|flex_layout_utils|component_flex|component_animation|component_gradient|gradient_parser|path_parser|keyframes_transition|element_transition|transition_executor|transition_parser|page_transition|_clock_|clock_hand|tab_|tabs_")
+list(FILTER ACE_SRC EXCLUDE REGEX "/test/|ace_ability|message_queue_utils|sample_module|flex_layout_utils|component_flex|component_animation|component_gradient|gradient_parser|path_parser|keyframes_transition|element_transition|transition_executor|transition_parser|page_transition|_clock_|clock_hand|tab_|tabs_")
 add_library(ace STATIC ${ACE_SRC})
 file(GLOB_RECURSE ACE_HDRS ${ACE}/*.h)
 set(ACE_DIRS)
@@ -143,7 +145,7 @@ set(UIK ${UI}/interfaces/kits)
 target_include_directories(ace PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/config ${ACE}/src/core ${ACE}/native_engine ${ACE}/native_engine/jsi ${ACE_DIRS}
   ${TP}/ace_engine_lite/interfaces/inner_api/builtin/async ${TP}/ace_engine_lite/interfaces/inner_api/builtin/base
   ${TP}/ace_engine_lite/interfaces/inner_api/builtin/jsi ${UIK}/animator ${UIK}/common ${UIK}/components ${UIK}/dfx
-  ${UIK}/events ${UIK}/font ${UIK}/layout ${UIK}/themes ${UI}/interfaces/innerkits/dock ${UI}/interfaces/innerkits/common
+  ${UIK}/events ${UIK}/font ${UIK}/svg ${UIK}/layout ${UIK}/themes ${UI}/interfaces/innerkits/dock ${UI}/interfaces/innerkits/common
   ${UI}/interfaces/innerkits/font)
 target_compile_options(ace PRIVATE -w)
 target_link_libraries(ace PUBLIC graphic jerry i18n)

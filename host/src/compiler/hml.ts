@@ -189,6 +189,7 @@ export function compileHml(source: string, warnRaw: Warn): string {
       bubble.length && `onBubbleEvents:{${bubble}}`, caught.length && `catchBubbleEvents:{${caught}}`, key && `key:${key}`,
     ].filter(Boolean);
     const kids = children(node.children, locals);
+    if (node.name === 'video' || node.name === 'camera') warn(`<${node.name}> is not available on lite wearables and displays nothing`);
     // htmlparser2 naśladuje przeglądarki i zamienia <image> na <img>.
     return `_c(${[JSON.stringify(node.name === 'img' ? 'image' : node.name), (options.length || kids.length) ? `{${options}}` : '', kids.length ? `[${kids}]` : ''].filter(Boolean)})`;
   };

@@ -8,7 +8,9 @@ out=${BUILD_DIR:-build}
 cmake -S engine -B "$out" "${gen[@]}" -DCMAKE_BUILD_TYPE="${BUILD_TYPE:-Release}" "$@"
 cmake --build "$out" --parallel "$(nproc)"
 mkdir -p "$out/fonts" "$out/licenses"
-cp third_party/system_fonts/fonts/HarmonyOS_Sans_{Regular,Medium,Bold}.ttf third_party/system_fonts/LICENSE_Fonts "$out/fonts/"
+cp third_party/system_fonts/fonts/HarmonyOS_Sans_{Regular,Medium,Bold,Naskh_Arabic_UI_Regular}.ttf third_party/system_fonts/LICENSE_Fonts "$out/fonts/"
+cp third_party/noto/*.ttf "$out/fonts/"
+cp third_party/noto/OFL.txt "$out/fonts/LICENSE_NotoSans.txt"
 f=third_party/ui_lite/tools/qt/simulator/font
 cp $f/SourceHanSansSC-Regular.otf $f/line_cj.brk "$out/fonts/"
 cp $f/LICENSE.txt "$out/fonts/LICENSE_SourceHanSans.txt"

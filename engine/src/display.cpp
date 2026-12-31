@@ -1,5 +1,6 @@
 #include "display.h"
 
+#include <numeric>
 #include <algorithm>
 
 #include "common/graphic_startup.h"
@@ -18,7 +19,10 @@ namespace {
 // Tyle klatek może czekać na potwierdzenie, zanim zaczniemy scalać zmiany.
 constexpr int MAX_IN_FLIGHT = 2;
 constexpr const char *FONTS[] = {"HarmonyOS_Sans_Regular.ttf", "HarmonyOS_Sans_Medium.ttf",
-                                 "HarmonyOS_Sans_Bold.ttf", "SourceHanSansSC-Regular.otf"};
+                                 "HarmonyOS_Sans_Bold.ttf", "SourceHanSansSC-Regular.otf",
+                                 "HarmonyOS_Sans_Naskh_Arabic_UI_Regular.ttf", "NotoSansHebrew-Regular.ttf",
+                                 "NotoSansThai-Regular.ttf"};
+constexpr uint16_t MAIN_FONTS = 3; // pozostałe tylko uzupełniają brakujące znaki
 uint8_t g_fontMem[MIN_FONT_PSRAM_LENGTH];
 uint8_t g_icuMem[SHAPING_WORD_DICT_LENGTH];
 } // namespace
@@ -55,10 +59,10 @@ void Display::Setup(uint16_t width, uint16_t height, bool round, const std::stri
     for (size_t i = 1; i < std::size(FONTS); i++) {
         UIFont::GetInstance()->RegisterFontInfo(FONTS[i]);
     }
-    // Znaki spoza HarmonyOS Sans (chińskie, japońskie, koreańskie) bierzemy z Source Han Sans.
-    uint16_t fallback[] = {static_cast<uint16_t>(std::size(FONTS) - 1)};
-    for (uint16_t id = 0; id < fallback[0]; id++) {
-        UIMultiFontManager::GetInstance()->SetSearchFontList(id, fallback, 1);
+    uint16_t fallback[std::size(FONTS) - MAIN_FONTS];
+    std::iota(std::begin(fallback), std::end(fallback), MAIN_FONTS);
+    for (uint16_t id = 0; id < MAIN_FONTS; id++) {
+        UIMultiFontManager::GetInstance()->SetSearchFontList(id, fallback, std::size(fallback));
     }
     GraphicStartUp::InitLineBreakEngine(reinterpret_cast<uintptr_t>(g_icuMem), SHAPING_WORD_DICT_LENGTH, dir.c_str(),
                                         DEFAULT_LINE_BREAK_RULE_FILENAME);

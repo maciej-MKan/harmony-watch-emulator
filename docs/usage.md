@@ -25,17 +25,33 @@ A view counts as visible only when some part of it is not clipped by its parents
 
 ## Watch state
 
-Fields for `--state` and the `state` step: `battery`, `charging`, `brightness` (1–255), `brightnessMode`, `network` (`none`, `bluetooth`, `wifi`, `4g`), `phone`, `heartRate`, `steps`, `onBody`, `compass`, `barometer`, `light`, `proximity`, `accelerometer {x,y,z}`, `gyroscope {x,y,z}`, `orientation {alpha,beta,gamma}`, `location {latitude,longitude,altitude,accuracy}`, `locationEnabled`, `fetchDelayMs`, `fetchGapMs`.
+Fields for `--state` and the `state` step: `battery`, `charging`, `brightness` (1–255), `brightnessMode`, `network` (`none`, `bluetooth`, `wifi`, `4g`), `phone`, `heartRate`, `steps`, `onBody`, `compass`, `barometer`, `light`, `proximity`, `accelerometer {x,y,z}`, `gyroscope {x,y,z}`, `orientation {alpha,beta,gamma}`, `location {latitude,longitude,altitude,accuracy}`, `locationEnabled`, `bleDevices [{addr,addrType,rssi,txpower,data}]`, `fetchDelayMs`, `fetchGapMs`.
 
 `fetchGapMs` makes requests that start too soon after the previous one fail with code -9. Some watches were seen doing this.
 
 ## Supported modules
 
-`@system.app`, `battery`, `brightness`, `configuration`, `device`, `fetch`, `file`, `geolocation`, `network`, `notification`, `package`, `prompt`, `request`, `router`, `sensor`, `storage`, `vibrator`, and the global `FeatureAbility`.
+`@system.app`, `battery`, `bluetooth`, `brightness`, `cipher`, `configuration`, `device`, `fetch`, `file`, `geolocation`, `mediaquery`, `network`, `notification`, `package`, `prompt`, `request`, `router`, `sensor`, `storage`, `vibrator`, and the global `FeatureAbility`.
+
+From `@ohos.*`, the modules that the SDK marks as available on lite wearables: `net.http`, `net.webSocket` (client), `router`, `screenLock`, `security.cryptoFramework` (digests and random numbers) and `security.huks` (AES and HMAC keys). They take JavaScript memory only in apps that use them.
 
 Limits and error codes of `storage` and `file` follow OpenHarmony: keys up to 32 bytes, values up to 128 bytes, `readText` up to 4 KB. Network failure codes other than -9 are the emulator's own.
 
 App data is kept in `~/.local/share/hwemu/apps/<bundle name>`; use `--data` to change it.
+
+## Packages from DevEco Studio
+
+Release builds put the whole page in one line, and their source maps are not in the package. Pass the map directory to see original files and lines in errors:
+
+```sh
+hwemu run app.hap --maps <directory with app.js.map and pages/…>
+```
+
+A watch runs the compiled `.bc` snapshots, while the emulator prefers `.js`, because it gives better error messages. Use `--snapshot` to run the snapshots.
+
+## Recording
+
+**Record** in the GUI saves a WebM video of the screen.
 
 ## Environment
 

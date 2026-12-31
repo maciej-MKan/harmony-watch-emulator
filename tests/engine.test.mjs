@@ -209,3 +209,38 @@ test('@ohos: http, webSocket, cryptoFramework, huks i screenLock', async (t) => 
   for (let i = 0; i < 60 && text === 'start'; i++) { await sleep(50); text = (await session.find('#r')).text; }
   assert.equal(text, 'http:201,POST,{"a":1},application/json bin:254 err:2300007 ws:ping closed:1000 sha:186/32 rnd:5 md:801 huks:secret huksErr:12000011 lock:false');
 });
+
+/** Zakres kolumn, w których prostokąt ekranu ma jasne piksele. */
+function inked({ pixels, device }, [x, y, w, h]) {
+  let from = -1, to = -1;
+  for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) if (pixels[(j * device.width + i) * 4] > 128) { if (from < 0) from = i; to = i; break; }
+  return [from, to];
+}
+
+test('pismo od prawej do lewej: kolejność, łączenie liter i tekst w inspektorze', async (t) => {
+  const { session } = await launch(t, project(tempDir(t), { css: `${PAGE} .page { flex-direction: column } .t { font-size: 38px; width: 400px; height: 60px }`,
+    hml: '<div class="page"><text class="t">שלום</text><text class="t">م م م</text><text class="t">ممم</text><text class="t">بِسْمِ</text><text class="t">بسم</text></div>' }));
+  await session.find('שלום');
+  await session.settle();
+  const widths = [];
+  for (const text of ['م م م', 'ممم', 'بِسْمِ', 'بسم']) {
+    const [a, b] = inked(session, (await session.find(text)).rect);
+    assert.ok(b > a, text);
+    widths.push(b - a);
+  }
+  assert.ok(widths[1] < widths[0], `litery się nie łączą: ${widths}`);
+  assert.ok(Math.abs(widths[2] - widths[3]) <= 3, `wokalizacja zmienia szerokość: ${widths}`);
+});
+
+test('svg: kształty, zmiana danych i tekst', async (t) => {
+  const { session } = await launch(t, project(tempDir(t), { css: `${PAGE} .s { width: 200px; height: 200px }`,
+    hml: `<div class="page" onclick="go"><svg class="s" width="200" height="200"><rect x="10" y="10" width="50" height="50" fill="{{c}}"/>
+      <path d="M100 100 L150 100 L150 150 L100 150 Z" fill="#0000ff"></path></svg></div>`,
+    js: "export default { data: { c: '#ff0000' }, go() { this.c = '#00ff00'; } }" }));
+  await session.settle();
+  const at = (x, y) => [...session.pixels.subarray((y * 408 + x) * 4, (y * 408 + x) * 4 + 3)];
+  assert.deepEqual([at(30, 30), at(125, 125), at(80, 80)], [[0, 0, 255], [255, 0, 0], [0, 0, 0]]);
+  await session.tap(300, 300);
+  await session.settle();
+  assert.deepEqual(at(30, 30), [0, 255, 0]);
+});

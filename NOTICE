@@ -31,3 +31,5 @@ Fonts distributed with the binary packages:
       engine/fonts/LICENSE_Fonts.
   Source Han Sans SC, (c) Adobe
       SIL Open Font License 1.1, see engine/fonts/LICENSE_SourceHanSans.txt.
+  Noto Sans Hebrew, Noto Sans Thai, (c) The Noto Project Authors
+      SIL Open Font License 1.1, see engine/fonts/LICENSE_NotoSans.txt.

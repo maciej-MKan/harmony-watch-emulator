@@ -71,7 +71,10 @@ All steps and options are described in [docs/usage.md](docs/usage.md).
 - Huawei's firmware is a closed fork of the open-source engine. Results can differ, so test on a real watch before release.
 - The JavaScript memory limit of real watches is not public. The default is 512 kB; you can lower it to find memory problems early.
 - Regular expressions fail because the upstream JerryScript configuration leaves `RegExp` out. The compiler warns about them.
-- `@ohos.*` modules, `video`, `camera`, `svg` and `.less`/`.scss` styles are not implemented. See the [issues](https://github.com/maciej-MKan/harmony-watch-emulator/issues).
+- `@ohos.security.huks` supports only AES and HMAC keys. `video` and `camera` display nothing, because lite wearables have no media services.
+- Devanagari and Bengali letters are not joined. Arabic, Hebrew and Thai text is displayed correctly, but the watch may use other fonts.
+
+You can help to make the emulator more accurate by running the [probe app](examples/probe) on your watch.
 
 ## Security
 

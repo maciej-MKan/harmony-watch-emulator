@@ -180,3 +180,9 @@ test('huks: GCM dokleja znacznik, HMAC i trwałość kluczy', (t) => {
   assert.equal(call(h, 'finish', call(h, 'init', 'm', mac).handle, [], 'x').hex, createHmac('sha256', 'k'.repeat(32)).update('x').digest('hex'));
   assert.throws(() => call(h, 'init', 'm', gcm(1)), (e) => e.code === 12000003);
 });
+
+test('video i camera dają ostrzeżenie', async (t) => {
+  const app = await openPackage(project(tempDir(t), { hml: '<div>\n<video src="a.mp4"></video><camera></camera></div>' }));
+  t.after(app.dispose);
+  assert.deepEqual(app.diagnostics.map((d) => [d.line, d.message.split('>')[0]]), [[2, '<video'], [2, '<camera']]);
+});

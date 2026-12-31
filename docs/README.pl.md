@@ -43,6 +43,9 @@ Pełny opis: [docs/usage.md](usage.md) (po angielsku).
 - Oprogramowanie zegarków to zamknięta odmiana otwartego silnika. Wyniki mogą się różnić, więc przed wydaniem sprawdź aplikację na prawdziwym zegarku.
 - Limit pamięci JavaScriptu prawdziwych zegarków nie jest publiczny. Domyślnie jest to 512 kB; niższy limit pomaga wcześnie wykryć problemy.
 - Wyrażenia regularne nie działają, bo upstreamowa konfiguracja JerryScriptu nie zawiera `RegExp`. Kompilator o tym ostrzega.
-- Moduły `@ohos.*`, `video`, `camera`, `svg` oraz style `.less`/`.scss` nie są zaimplementowane.
+- `@ohos.security.huks` obsługuje tylko klucze AES i HMAC. `video` i `camera` niczego nie wyświetlają, bo zegarki lite nie mają usług multimediów.
+- Litery dewanagari i bengalskie nie są łączone. Pismo arabskie, hebrajskie i tajskie wyświetla się poprawnie, ale zegarek może używać innych czcionek.
+
+Dokładność emulatora można poprawić, uruchamiając na swoim zegarku [aplikację pomiarową](../examples/probe).
 
 To nieoficjalny projekt, niezwiązany z Huawei. Licencja: Apache 2.0.

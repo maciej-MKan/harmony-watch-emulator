@@ -1,6 +1,6 @@
 {
   "name": "harmony-watch-emulator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Runs HarmonyOS lite wearable (liteWearable) apps on Linux using the real ACE Lite engine",
   "license": "Apache-2.0",
   "type": "module",

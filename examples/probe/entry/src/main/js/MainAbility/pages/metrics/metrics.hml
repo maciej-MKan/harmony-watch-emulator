@@ -1,0 +1,7 @@
+<div class="page" onclick="back">
+  <div class="line"><text class="a">Hamburg 0123</text><div class="mark"></div></div>
+  <div class="line"><text class="b">Hamburg 0123</text><div class="mark"></div></div>
+  <div class="line"><text class="c">Zażółć gęślą jaźń</text><div class="mark"></div></div>
+  <div class="box"><text class="wrap">Long text wraps to the next line at a word boundary</text></div>
+  <div class="ruler"><div class="r1"></div><div class="r2"></div><div class="r1"></div><div class="r2"></div></div>
+</div>

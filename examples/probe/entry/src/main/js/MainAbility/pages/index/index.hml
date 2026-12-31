@@ -1,0 +1,10 @@
+<div class="page">
+  <text class="title">{{ status }}</text>
+  <list class="list">
+    <list-item for="{{ lines }}" class="row"><text class="text">{{ $item.text }}</text></list-item>
+  </list>
+  <div class="buttons">
+    <input type="button" class="button" value="Metrics" onclick="metrics"/>
+    <input type="button" class="button" value="Memory" onclick="memory"/>
+  </div>
+</div>
