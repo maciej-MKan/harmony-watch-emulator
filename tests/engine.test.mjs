@@ -58,12 +58,12 @@ test('fetch: parametry, błędy, brak sieci i wymagana przerwa', async (t) => {
     js: `import fetch from '@system.fetch';
       export default { data: { r: '-' }, onInit() { globalThis_go(this); } };
       function globalThis_go(vm) { (function () { return this; })().go = (o) => {
-        o.success = (r) => { vm.r = r.code + ' ' + r.data.v + ' ' + r.headers['x-b']; }; o.fail = (d, c) => { vm.r = 'fail ' + c; }; fetch.fetch(o); }; }`.replace('(function () { return this; })()', "Function('return this')()"),
+        o.success = (r) => { vm.r = r.code + ' ' + r.data.v + ' ' + r.headers['x-b']; }; o.fail = (d, c) => { vm.r = 'fail ' + c; }; o.complete = () => { vm.r += ' end'; }; fetch.fetch(o); }; }`.replace('(function () { return this; })()', "Function('return this')()"),
   }));
   await session.find('-');
   const go = (o) => session.eval(`go(${JSON.stringify(o)})`);
   await go({ url, method: 'POST', data: { a: 'ą b' }, header: { 'x-a': '1' }, responseType: 'json' });
-  await session.find('201 żółć 2');
+  await session.find('201 żółć 2 end');
   assert.deepEqual(seen, [['POST', '/p', '1', 'a=%C4%85+b']]);
   session.setState({ fetchGapMs: 5000 });
   await go({ url });

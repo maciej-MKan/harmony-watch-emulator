@@ -120,7 +120,15 @@
     'system.cipher': function () { return { rsa: method('cipher.rsa'), aes: method('cipher.aes') }; },
     'system.configuration': function () { return { getLocale: function () { return cfg.locale; } }; },
     'system.device': function () { return { getInfo: method('device.getInfo') }; },
-    'system.fetch': function () { return { fetch: method('fetch.fetch') }; },
+    // Zmierzone na Watch Fit 3: po nieudanym żądaniu complete nie przychodzi.
+    'system.fetch': function () {
+      return { fetch: function (options) {
+        request('fetch.fetch', options, function (m, o) {
+          if (!m.ok) { invoke(o, 'fail', m.data, m.code); return; }
+          try { invoke(o, 'success', m.data); } finally { invoke(o, 'complete'); }
+        });
+      } };
+    },
     'system.file': function () {
       return {
         move: method('file.move'), copy: method('file.copy'), list: method('file.list'), get: method('file.get'),
