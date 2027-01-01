@@ -1,0 +1,11 @@
+--- a/frameworks/style.cpp
++++ b/frameworks/style.cpp
+@@ -58,7 +58,7 @@
+       imageOpa_(OPA_OPAQUE),
+       textOpa_(OPA_OPAQUE),
+       font_(16), // 16 : default font size
+-      lineSpace_(2), // 2 : default line space
++      lineSpace_(0), // measured on a Watch Fit 3: lines follow each other without a gap
+       letterSpace_(0),
+       lineHeight_(0),
+       textColor_(Color::White()),

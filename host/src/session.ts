@@ -262,10 +262,12 @@ export class Session extends EventEmitter {
         this.setState({ brightnessMode: o.mode });
         return undefined;
       case 'brightness.setKeepScreenOn': this.emit('screen', o.keepScreenOn === true); return undefined;
-      case 'device.getInfo': return {
-        brand: 'HUAWEI', manufacturer: 'HUAWEI', model: this.device.name, product: this.device.id, language: this.locale.language,
-        region: this.locale.region, windowWidth: this.device.width, windowHeight: this.device.height,
-        screenDensity: this.device.ppi / 160, screenShape: this.device.shape, apiVersion: this.app.targetApi, deviceType: 'liteWearable' };
+      case 'device.getInfo': {
+        const { info } = this.device;
+        return { product: info?.product ?? this.device.id, model: info?.model ?? this.device.name, brand: info?.brand ?? 'HUAWEI', manufacturer: 'HUAWEI',
+          region: info?.region ?? this.locale.region, language: this.locale.language, deviceType: 'liteWearable', apiVersion: info?.apiVersion ?? this.app.targetApi,
+          windowWidth: this.device.width, windowHeight: this.device.height, screenDensity: info?.screenDensity ?? this.device.ppi / 160, screenShape: this.device.shape };
+      }
       case 'fetch.fetch': return this.network.fetch(o);
       case 'http.request': return this.network.http(o);
       case 'http.destroy': this.network.destroyHttp(o.id); return undefined;

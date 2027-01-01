@@ -17,6 +17,8 @@ function checkUrl(url: unknown): URL {
 const CURL: Record<string, number> = { ENOTFOUND: 6, EAI_AGAIN: 6, ECONNREFUSED: 7, EHOSTUNREACH: 7, ENETUNREACH: 7, UND_ERR_CONNECT_TIMEOUT: 28,
   UND_ERR_SOCKET: 52, ECONNRESET: 56, CERT_HAS_EXPIRED: 60, DEPTH_ZERO_SELF_SIGNED_CERT: 60, SELF_SIGNED_CERT_IN_CHAIN: 60,
   UNABLE_TO_VERIFY_LEAF_SIGNATURE: 60, ERR_TLS_CERT_ALTNAME_INVALID: 60 };
+/** Kody i komunikaty @system.fetch z Watch Fit 3. Każdy nieudany dostęp do serwera to -6, niepoprawny adres to -1. */
+const CONNECT_FAILED = { code: -6, text: 'WebClient connect failed\r\n' }, COMMON_ERROR = { code: -1, text: 'WebClient common error\r\n' };
 const HTTP_MAX = 5 * 1024 * 1024;
 interface SendOptions { signal: AbortSignal; timeout: number }
 
@@ -34,11 +36,11 @@ export class Network {
   /** Z `ohos` obowiązują zasady @ohos.net.http: własny limit czasu, przerywanie i kody curl. */
   private async send(url: URL, init: RequestInit, ohos?: SendOptions): Promise<{ response: Response; body: Buffer }> {
     const started = Date.now(), state = this.state(), method = init.method ?? 'GET';
-    const fail = (code: number, message: string) => {
+    const fail = (code: number, message: string, data = message) => {
       this.log({ method, url: url.href, error: message, ms: Date.now() - started });
-      return new ServiceError(code, message);
+      return new ServiceError(code, data);
     };
-    if (state.network === 'none') throw fail(ohos ? 2300006 : -1, 'network unavailable');
+    if (state.network === 'none') throw ohos ? fail(2300006, 'network unavailable') : fail(CONNECT_FAILED.code, 'network unavailable', CONNECT_FAILED.text);
     if (!ohos && state.fetchGapMs > 0 && started - this.lastEnd < state.fetchGapMs) throw fail(-9, 'request sent too soon after the previous one');
     try {
       if (state.fetchDelayMs > 0) await new Promise((r) => setTimeout(r, state.fetchDelayMs));
@@ -49,14 +51,18 @@ export class Network {
     } catch (e) {
       const cause = (e as { cause?: { code?: string; message?: string } }).cause;
       const curl = (e as Error).name === 'TimeoutError' ? 28 : CURL[cause?.code ?? ''] ?? 999;
-      throw fail(ohos ? 2300000 + curl : -1, cause?.code ?? cause?.message ?? (e as Error).message);
+      const message = cause?.code ?? cause?.message ?? (e as Error).message;
+      if (ohos) throw fail(2300000 + curl, message);
+      const { code, text } = [6, 7, 60].includes(curl) ? CONNECT_FAILED : COMMON_ERROR;
+      throw fail(code, message, text);
     } finally {
       this.lastEnd = Date.now();
     }
   }
 
   async fetch(o: Record<string, any>): Promise<object> {
-    const url = checkUrl(o.url);
+    let url: URL;
+    try { url = checkUrl(o.url); } catch { throw new ServiceError(COMMON_ERROR.code, COMMON_ERROR.text); }
     const method = String(o.method ?? 'GET').toUpperCase();
     if (!['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT'].includes(method)) throw invalid();
     const headers = new Headers();

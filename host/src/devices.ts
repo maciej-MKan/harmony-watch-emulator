@@ -9,6 +9,8 @@ export interface DeviceProfile {
   /** Promień zaokrąglenia rogów szkła w pikselach ekranu. */
   corner: number;
   crown: boolean;
+  /** Odpowiedzi @system.device zmierzone na prawdziwym zegarku. Bez nich emulator zgaduje. */
+  info?: { product: string; model: string; brand: string; region: string; apiVersion: number; screenDensity: number };
 }
 
 const round = (id: string, name: string, size: number, ppi: number, crown = true): DeviceProfile =>
@@ -17,7 +19,8 @@ const rect = (id: string, name: string, width: number, height: number, ppi: numb
   ({ id, name, width, height, shape: 'rect', ppi, corner, crown });
 
 export const DEVICES: DeviceProfile[] = [
-  rect('fit3', 'Watch Fit 3', 408, 480, 347, 92, true),
+  { ...rect('fit3', 'Watch Fit 3', 408, 480, 347, 92, true),
+    info: { product: 'SLO', model: 'SLO', brand: '****', region: 'europe', apiVersion: 11, screenDensity: 195 } },
   rect('fit4', 'Watch Fit 4', 408, 480, 347, 92, true),
   rect('fit4-pro', 'Watch Fit 4 Pro', 408, 480, 347, 92, true),
   rect('fit2', 'Watch Fit 2', 336, 480, 336, 72, false),

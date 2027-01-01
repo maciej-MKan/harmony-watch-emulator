@@ -35,7 +35,9 @@ Fields for `--state` and the `state` step: `battery`, `charging`, `brightness` (
 
 From `@ohos.*`, the modules that the SDK marks as available on lite wearables: `net.http`, `net.webSocket` (client), `router`, `screenLock`, `security.cryptoFramework` (digests and random numbers) and `security.huks` (AES and HMAC keys). They take JavaScript memory only in apps that use them.
 
-Limits and error codes of `storage` and `file` follow OpenHarmony: keys up to 32 bytes, values up to 128 bytes, `readText` up to 4 KB. Network failure codes other than -9 are the emulator's own.
+Limits and error codes of `storage` and `file` follow OpenHarmony: keys up to 32 bytes, values up to 128 bytes, `readText` up to 4 KB. `@system.fetch` fails with -6 when it cannot connect and with -1 for a wrong address, as a Watch Fit 3 does.
+
+Fonts, line height, `device.getInfo` of the `fit3` profile, sensor rates and the limits above were compared with a Watch Fit 3 (firmware 5.0.0.37). An app can take about 48 KB more JavaScript memory on the watch than here, because the watch keeps the system modules outside that memory.
 
 App data is kept in `~/.local/share/hwemu/apps/<bundle name>`; use `--data` to change it.
 

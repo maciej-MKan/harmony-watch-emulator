@@ -1,0 +1,39 @@
+--- a/frameworks/font/ui_font_vector.cpp
++++ b/frameworks/font/ui_font_vector.cpp
+@@ -18,6 +18,7 @@
+ #include <freetype/ftoutln.h>
+ #include <freetype/internal/ftobjs.h>
+ #include <freetype/internal/ftstream.h>
++#include <freetype/tttables.h>
+ #include <freetype/tttags.h>
+ 
+ #include "common/typed_text.h"
+@@ -106,6 +107,13 @@
+             int32_t error = FT_New_Face(ftLibrary_, ttfPath.c_str(), 0, &ftFaces_[j]);
+             if (error != 0) {
+                 return FONT_INVALID_TTF_ID;
++            }
++            // Lines on a Watch Fit 3 are as high as the OS/2 metrics say. FreeType prefers the taller hhea ones.
++            auto os2 = static_cast<TT_OS2*>(FT_Get_Sfnt_Table(ftFaces_[j], FT_SFNT_OS2));
++            if ((os2 != nullptr) && (os2->usWinAscent != 0)) {
++                ftFaces_[j]->ascender = static_cast<FT_Short>(os2->usWinAscent);
++                ftFaces_[j]->descender = static_cast<FT_Short>(-static_cast<int32_t>(os2->usWinDescent));
++                ftFaces_[j]->height = static_cast<FT_Short>(os2->usWinAscent + os2->usWinDescent);
+             }
+             fontInfo_[j].ttfName = ttfName;
+             fontInfo_[j].shaping = shaping;
+--- a/frameworks/common/text.cpp
++++ b/frameworks/common/text.cpp
+@@ -395,6 +395,12 @@
+             nextLine -= style.lineSpace_;
+         }
+         Rect currentMask(mask.GetLeft(), pos.y, mask.GetRight(), pos.y + curLineHeight);
++        FontHeader head;
++        // The baseline lies fontSize_ below the top, so descenders may reach past the line. A watch does not cut them.
++        if (baseLine_ && (style.lineHeight_ == 0) && (spannableString_ == nullptr) &&
++            (font->GetFontHeader(head, fontId_, fontSize_) == 0)) {
++            currentMask.SetBottom(MATH_MAX(currentMask.GetBottom(), pos.y + fontSize_ - head.descender));
++        }
+         currentMask.Intersect(currentMask, mask);
+         if (nextLine >= mask.GetTop()) {
+             pos.x = LineStartPos(coords, textLine_[i].linePixelWidth);

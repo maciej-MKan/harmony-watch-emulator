@@ -18,7 +18,8 @@ using namespace OHOS;
 namespace {
 // Tyle klatek może czekać na potwierdzenie, zanim zaczniemy scalać zmiany.
 constexpr int MAX_IN_FLIGHT = 2;
-constexpr const char *FONTS[] = {"HarmonyOS_Sans_Regular.ttf", "HarmonyOS_Sans_Medium.ttf",
+// Pierwsza czcionka jest domyślna. Watch Fit 3 pisze krojem Medium.
+constexpr const char *FONTS[] = {"HarmonyOS_Sans_Medium.ttf", "HarmonyOS_Sans_Regular.ttf",
                                  "HarmonyOS_Sans_Bold.ttf", "SourceHanSansSC-Regular.otf",
                                  "HarmonyOS_Sans_Naskh_Arabic_UI_Regular.ttf", "NotoSansHebrew-Regular.ttf",
                                  "NotoSansThai-Regular.ttf"};

@@ -14,7 +14,7 @@
 namespace hwemu {
 using namespace OHOS;
 namespace {
-constexpr const char *FONT = "HarmonyOS_Sans_Regular";
+constexpr const char *FONT = "HarmonyOS_Sans_Medium";
 uint64_t g_toastUntil = 0;
 UILabel *g_toast = nullptr;
 

@@ -6,7 +6,8 @@ import router from '@system.router';
 import sensor from '@system.sensor';
 import storage from '@system.storage';
 
-const HOST = 'https://example.com/';
+/* Servers that differ in certificate issuer, and one without encryption. */
+const HOSTS = ['https://ntfy.sh/v1/health', 'https://www.cloudflare.com/cdn-cgi/trace', 'https://example.com/', 'http://example.com/'];
 const text = (length) => new Array(length + 1).join('a');
 
 export default {
@@ -14,7 +15,7 @@ export default {
 
   onInit() {
     this.alive = true;
-    this.steps = [this.lastMemory, this.info, this.features, this.timers, this.storageLimits, this.onlyComplete, this.fileLimits, this.sensors, this.badRequests, this.gaps];
+    this.steps = [this.lastMemory, this.info, this.features, this.timers, this.storageLimits, this.onlyComplete, this.fileLimits, this.sensors, this.badRequests, this.hosts, this.gaps];
     this.next();
   },
   onDestroy() {
@@ -40,7 +41,7 @@ export default {
     try { step.call(this, done); } catch (e) { this.add('ERR ' + e); done(); }
   },
   /* Makes a call and reports what came back: ok, an error code, or silent. An asterisk means that complete was not called. */
-  call(api, name, options, done, wait) {
+  call(api, name, options, done, wait, grace) {
     let result = null, ended = false, timer = null;
     const end = (mark) => {
       if (ended) return;
@@ -52,7 +53,7 @@ export default {
     const got = (r) => {
       if (result || ended) return;
       result = r;
-      setTimeout(() => end('*'), 300);
+      setTimeout(() => end('*'), grace || 300);
     };
     options.success = (value) => got({ text: 'ok', ok: true, value });
     options.fail = (data, code) => got({ text: String(code), data });
@@ -146,28 +147,54 @@ export default {
     };
     run();
   },
+  /* The error text of a watch ends with a line break, which would hide the rest of the line. */
   ask(url, done) {
     const start = Date.now();
-    this.call(fetch, 'fetch', { url }, (r) => done(r.ok ? r.text + ' ' + r.value.code : 'fail ' + r.text + ' ' + String(r.data).slice(0, 30), start), 25000);
+    this.call(fetch, 'fetch', { url }, (r) => done(r.ok ? r.text + ' ' + r.value.code : 'fail ' + r.text + ' ' + String(r.data).split('\r').join('').split('\n').join(''), start, r.ok), 25000, 3000);
   },
   badRequests(done) {
     const urls = ['https://no-such-host.invalid/', 'http://127.0.0.1:9999/', 'nonsense'];
     const run = () => {
       const url = urls.shift();
       if (!url) { done(); return; }
-      this.ask(url, (result, start) => { this.add(url.slice(0, 14) + ' ' + result + ' ' + (Date.now() - start) + ' ms'); setTimeout(run, 2000); });
+      this.ask(url, (result, start) => { this.add(url.slice(0, 14) + ' ' + result + ' ' + (Date.now() - start) + ' ms'); setTimeout(run, 1000); });
+    };
+    run();
+  },
+  /* Finds a server that answers, for the next step. */
+  hosts(done) {
+    const urls = HOSTS.slice();
+    this.host = null;
+    const run = () => {
+      const url = urls.shift();
+      if (!url) { done(); return; }
+      this.ask(url, (result, start, ok) => {
+        if (ok && !this.host) this.host = url;
+        this.add(url.slice(0, 20) + ' ' + result);
+        setTimeout(run, 1000);
+      });
     };
     run();
   },
   /* How soon after one request ends the next one is accepted. */
   gaps(done) {
-    const gaps = [2000, 1000, 500, 200, 100, 0];
+    if (!this.host) { this.add('No server answered'); done(); return; }
+    const gaps = [1000, 500, 200, 100, 0];
     const run = () => {
       const gap = gaps.shift();
       if (gap === undefined) { done(); return; }
-      setTimeout(() => this.ask(HOST, (result, start) => { this.add('gap ' + gap + ': ' + result + ' ' + (Date.now() - start) + ' ms'); run(); }), gap);
+      setTimeout(() => this.gapCall(gap, run), gap);
     };
     run();
+  },
+
+  /* Goes on as soon as an answer comes, without waiting for complete. */
+  gapCall(gap, done) {
+    const start = Date.now();
+    let ended = false;
+    const end = (text) => { if (ended) return; ended = true; this.add('gap ' + gap + ': ' + text + ' ' + (Date.now() - start) + ' ms'); done(); };
+    setTimeout(() => end('silent'), 25000);
+    fetch.fetch({ url: this.host, success: (r) => end('ok ' + r.code), fail: (d, c) => end('fail ' + c) });
   },
 
   /* Takes memory until the system closes the app. Every step is saved first. */

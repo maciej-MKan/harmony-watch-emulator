@@ -70,9 +70,9 @@ test('fetch: parametry, błędy, brak sieci i wymagana przerwa', async (t) => {
   await session.find('fail -9');
   session.setState({ fetchGapMs: 0, network: 'none' });
   await go({ url });
-  await session.find('fail -1');
+  await session.find('fail -6');
   await go({ url: 'file:///etc/passwd' });
-  await session.find('fail 202');
+  await session.find('fail -1');
 });
 
 test('wyczerpanie pamięci JS i błąd w kodzie są zgłaszane', async (t) => {
