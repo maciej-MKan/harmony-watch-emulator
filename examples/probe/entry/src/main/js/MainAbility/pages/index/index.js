@@ -14,7 +14,7 @@ export default {
 
   onInit() {
     this.alive = true;
-    this.steps = [this.lastMemory, this.info, this.features, this.timers, this.storageLimits, this.fileLimits, this.sensors, this.badRequests, this.gaps];
+    this.steps = [this.lastMemory, this.info, this.features, this.timers, this.storageLimits, this.onlyComplete, this.fileLimits, this.sensors, this.badRequests, this.gaps];
     this.next();
   },
   onDestroy() {
@@ -27,73 +27,119 @@ export default {
     for (let i = 0; i < line.length; i += 28) rows.push({ text: (i ? '   ' : '') + line.slice(i, i + 28) });
     this.lines = this.lines.concat(rows);
   },
+  /* Each step gets a function that starts the next one. It works once, and by itself after four minutes. */
   next() {
     if (!this.alive) return;
     const step = this.steps.shift();
     if (!step) { this.status = 'Done'; return; }
-    this.status = 'Left: ' + (this.steps.length + 1);
-    try { step.call(this); } catch (e) { this.add('ERR ' + e); this.next(); }
+    const left = this.steps.length + 1;
+    this.status = 'Left: ' + left;
+    let used = false, timer = null;
+    const done = () => { if (used) return; used = true; clearTimeout(timer); this.next(); };
+    timer = setTimeout(() => { if (!used && this.alive) this.add('Step ' + left + ' stopped'); done(); }, 240000);
+    try { step.call(this, done); } catch (e) { this.add('ERR ' + e); done(); }
+  },
+  /* Makes a call and reports what came back: ok, an error code, or silent. An asterisk means that complete was not called. */
+  call(api, name, options, done, wait) {
+    let result = null, ended = false, timer = null;
+    const end = (mark) => {
+      if (ended) return;
+      ended = true;
+      if (timer !== null) clearTimeout(timer);
+      if (result) result.text += mark; else result = { text: mark ? 'silent' : 'only complete' };
+      setTimeout(() => done(result), 0);
+    };
+    const got = (r) => {
+      if (result || ended) return;
+      result = r;
+      setTimeout(() => end('*'), 300);
+    };
+    options.success = (value) => got({ text: 'ok', ok: true, value });
+    options.fail = (data, code) => got({ text: String(code), data });
+    options.complete = () => end('');
+    timer = setTimeout(() => end('*'), wait || 3000);
+    try { api[name](options); } catch (e) { got({ text: 'threw ' + e }); end(''); }
   },
 
   /* The memory test ends with the app being closed, so its result is shown on the next start. */
-  lastMemory() {
-    storage.get({ key: 'heap', default: '-', success: (v) => this.add('Heap reached: ' + v + ' KB'), fail: (d, c) => this.add('Heap: fail ' + c), complete: () => this.next() });
+  lastMemory(done) {
+    this.call(storage, 'get', { key: 'heap', default: '-' }, (r) => { this.add('Heap reached: ' + (r.ok ? r.value + ' KB' : r.text)); done(); });
   },
-  info() {
-    device.getInfo({
-      success: (d) => { for (const k in d) this.add(k + ': ' + d[k]); },
-      fail: (d, c) => this.add('getInfo: fail ' + c),
-      complete: () => this.next(),
+  info(done) {
+    this.call(device, 'getInfo', {}, (r) => {
+      if (r.ok) for (const k in r.value) this.add(k + ': ' + r.value[k]); else this.add('getInfo: ' + r.text);
+      done();
     });
   },
-  features() {
+  features(done) {
     const missing = [], g = { RegExp: typeof RegExp, Promise: typeof Promise, Proxy: typeof Proxy, Symbol: typeof Symbol, Map: typeof Map,
       WeakMap: typeof WeakMap, Reflect: typeof Reflect, DataView: typeof DataView, Uint8Array: typeof Uint8Array,
       padStart: typeof ''.padStart, includes: typeof [].includes, entries: typeof Object.entries };
     for (const k in g) if (g[k] === 'undefined') missing.push(k);
     this.add('Missing: ' + (missing.join(' ') || 'nothing'));
     this.add('Decimals: ' + (0.1 + 0.2) + ' ' + parseFloat('4.35') * 100);
-    this.next();
+    done();
   },
-  timers() {
+  timers(done) {
     let n = 0;
     const start = Date.now(), id = setInterval(() => { n++; }, 10);
     setTimeout(() => {
       clearInterval(id);
       this.add('10 ms timer: ' + n + ' in ' + (Date.now() - start) + ' ms');
-      this.next();
+      done();
     }, 1000);
   },
-  storageLimits() {
+  storageLimits(done) {
     const out = [], sizes = [[8, 128], [8, 129], [32, 1], [33, 1], [8, 1024]];
     const run = () => {
       const size = sizes.shift();
-      if (!size) { this.add('Storage: ' + out.join(' ')); this.next(); return; }
+      if (!size) { this.add('Storage: ' + out.join(' ')); done(); return; }
       const key = text(size[0]);
-      storage.set({ key, value: text(size[1]), success: () => out.push(size.join('/') + ':ok'), fail: (d, c) => out.push(size.join('/') + ':' + c),
-        complete: () => storage.delete({ key, complete: run }) });
+      this.call(storage, 'set', { key, value: text(size[1]) }, (set) => {
+        this.call(storage, 'get', { key, default: '' }, (get) => {
+          this.call(storage, 'delete', { key }, (del) => {
+            out.push(size.join('/') + ':' + set.text + ',' + (get.ok ? String(get.value).length : get.text) + ',' + del.text);
+            run();
+          });
+        });
+      });
     };
     run();
   },
-  fileLimits() {
+  /* Is complete called when it is the only callback? */
+  onlyComplete(done) {
+    const out = [], names = ['set', 'get', 'delete'];
+    const run = () => {
+      const name = names.shift();
+      if (!name) { this.add('Only complete: ' + out.join(' ')); done(); return; }
+      let ended = false;
+      const end = (result) => { if (ended) return; ended = true; out.push(name + ':' + result); setTimeout(run, 0); };
+      setTimeout(() => end('silent'), 2000);
+      try { storage[name]({ key: 'only', value: '1', default: '', complete: () => end('ok') }); } catch (e) { end('threw'); }
+    };
+    run();
+  },
+  fileLimits(done) {
     const out = [], sizes = [4096, 4097, 8192], uri = 'internal://app/probe.txt';
     const run = () => {
       const size = sizes.shift();
-      if (!size) { file.delete({ uri, complete: () => { this.add('File: ' + out.join(' ')); this.next(); } }); return; }
-      file.writeText({ uri, text: text(size), fail: (d, c) => { out.push('w' + size + ':' + c); run(); },
-        success: () => file.readText({ uri, success: (d) => out.push(size + ':' + d.text.length), fail: (d, c) => out.push('r' + size + ':' + c), complete: run }) });
+      if (!size) { this.call(file, 'delete', { uri }, (r) => { this.add('File: ' + out.join(' ') + ' del:' + r.text); done(); }); return; }
+      this.call(file, 'writeText', { uri, text: text(size) }, (w) => {
+        if (!w.ok) { out.push('w' + size + ':' + w.text); run(); return; }
+        this.call(file, 'readText', { uri }, (r) => { out.push(size + ':' + (r.ok ? r.value.text.length : 'r' + r.text)); run(); });
+      });
     };
     run();
   },
-  sensors() {
+  sensors(done) {
     const kinds = ['game', 'ui', 'normal'], out = [];
     const run = () => {
       const interval = kinds.shift();
-      if (!interval) { this.add('Accel per 3 s: ' + out.join(' ')); this.next(); return; }
+      if (!interval) { this.add('Accel per 3 s: ' + out.join(' ')); done(); return; }
       let n = 0, failed = null;
-      sensor.subscribeAccelerometer({ interval, success: () => { n++; }, fail: (d, c) => { failed = c; } });
+      try { sensor.subscribeAccelerometer({ interval, success: () => { n++; }, fail: (d, c) => { failed = c; } }); } catch (e) { failed = e; }
       setTimeout(() => {
-        sensor.unsubscribeAccelerometer();
+        try { sensor.unsubscribeAccelerometer(); } catch (e) { out.push('off threw'); }
         out.push(interval + ':' + (failed === null ? n : 'fail ' + failed));
         run();
       }, 3000);
@@ -102,23 +148,23 @@ export default {
   },
   ask(url, done) {
     const start = Date.now();
-    fetch.fetch({ url, success: (r) => done('ok ' + r.code, start), fail: (d, c) => done('fail ' + c + ' ' + String(d).slice(0, 30), start) });
+    this.call(fetch, 'fetch', { url }, (r) => done(r.ok ? r.text + ' ' + r.value.code : 'fail ' + r.text + ' ' + String(r.data).slice(0, 30), start), 25000);
   },
-  badRequests() {
+  badRequests(done) {
     const urls = ['https://no-such-host.invalid/', 'http://127.0.0.1:9999/', 'nonsense'];
     const run = () => {
       const url = urls.shift();
-      if (!url) { this.next(); return; }
+      if (!url) { done(); return; }
       this.ask(url, (result, start) => { this.add(url.slice(0, 14) + ' ' + result + ' ' + (Date.now() - start) + ' ms'); setTimeout(run, 2000); });
     };
     run();
   },
   /* How soon after one request ends the next one is accepted. */
-  gaps() {
+  gaps(done) {
     const gaps = [2000, 1000, 500, 200, 100, 0];
     const run = () => {
       const gap = gaps.shift();
-      if (gap === undefined) { this.next(); return; }
+      if (gap === undefined) { done(); return; }
       setTimeout(() => this.ask(HOST, (result, start) => { this.add('gap ' + gap + ': ' + result + ' ' + (Date.now() - start) + ' ms'); run(); }), gap);
     };
     run();
@@ -127,7 +173,7 @@ export default {
   /* Takes memory until the system closes the app. Every step is saved first. */
   memory() {
     const kept = [];
-    this.steps = [];
+    this.alive = false;
     const grow = () => {
       const kb = kept.length * 4;
       this.status = kb + ' KB';
